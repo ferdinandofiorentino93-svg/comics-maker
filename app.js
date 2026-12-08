@@ -6,6 +6,8 @@ const PUBLISH_TARGET = { owner: 'ferdinandofiorentino93-svg', repo: 'Topoloni-K.
 const GITHUB_API = `https://api.github.com/repos/${PUBLISH_TARGET.owner}/${PUBLISH_TARGET.repo}`;
 const MAX_ARCHIVE_BYTES = 80 * 1024 * 1024;
 const MAX_PAGE_BYTES = 20 * 1024 * 1024;
+const MAX_REFERENCE_BYTES = 12 * 1024 * 1024;
+const MAX_REFERENCES_PER_PAGE = 8;
 
 const defaultState = () => ({
   title: 'Topoloni K.O.',
@@ -182,6 +184,7 @@ function createPage(data = {}) {
     promptEmotion: '',
     promptContinuity: '',
     promptStyle: '',
+    references: [],
     promptBrief: '',
     ...data
   };
@@ -219,6 +222,29 @@ async function importImages(fileList) {
     }
   }
   showToast(`${files.length} tavol${files.length === 1 ? 'a importata' : 'e importate'}`);
+}
+
+async function importReferenceImages(fileList) {
+  const page = selectedPage();
+  if (!page) { showToast('Crea o seleziona prima una tavola'); return; }
+  const files = [...fileList].filter(file => file.type.startsWith('image/'));
+  if (!files.length) { showToast('Seleziona file immagine'); return; }
+  const references = [...(page.references || [])];
+  let added = 0;
+  let rejected = 0;
+  for (const file of files) {
+    if (references.length >= MAX_REFERENCES_PER_PAGE || file.size > MAX_REFERENCE_BYTES) { rejected += 1; continue; }
+    try {
+      const imageData = await fileToDataURL(file);
+      const dims = await imageDimensions(imageData);
+      if (!dims.width || !dims.height) { rejected += 1; continue; }
+      references.push({id:uid(),kind:'character',label:file.name.replace(/\.[^.]+$/,''),notes:'',imageData,imageName:file.name,imageType:file.type || 'image/png',width:dims.width,height:dims.height});
+      added += 1;
+    } catch (error) { console.warn('Reference non importata:',file.name,error); rejected += 1; }
+  }
+  if (added) updatePage(page.id,{references,promptBrief:''});
+  const suffix = rejected ? ' · ' + rejected + ' non importate (max 12 MB ciascuna e 8 reference per tavola)' : '';
+  showToast(added ? added + ' reference aggiunte' + suffix : 'Nessuna reference aggiunta' + suffix);
 }
 function updatePage(id, changes) {
   const index = state.pages.findIndex(page => page.id === id);
@@ -375,6 +401,14 @@ function buildPromptBrief(page) {
     if (item.script) parts.push("azione/dialoghi: " + item.script.slice(0,420));
     return parts.join(" — ");
   };
+  const references = (page.references || []).filter(reference => reference.imageData);
+  const referenceBrief = references.length ? references.map((reference,refIndex) => {
+    const role = referenceKindLabels[reference.kind] || "Altro riferimento";
+    return "REF " + String(refIndex+1).padStart(2,'0') + " — " + role +
+      String.fromCharCode(10) + "Nome / soggetto: " + (reference.label || reference.imageName || "Senza nome") +
+      String.fromCharCode(10) + "File da allegare in ChatGPT: " + (reference.imageName || "immagine di riferimento") +
+      String.fromCharCode(10) + "Indicazioni: " + (reference.notes || "Usa l'immagine secondo il suo ruolo e conserva gli elementi distintivi pertinenti.");
+  }).join(String.fromCharCode(10,10)) : "Nessuna immagine di riferimento caricata per questa tavola.";
   return [
     "BRIEF DI REGIA PER COMIC-MAKER",
     "",
@@ -406,6 +440,12 @@ function buildPromptBrief(page) {
     "Continuità visiva: " + (page.promptContinuity || "Mantieni coerenti personaggi, abiti, oggetti, orientamento e ambiente rispetto alle tavole vicine e alle immagini di riferimento che allegherò."),
     "Stile/riferimenti: " + (page.promptStyle || "Mantieni lo stile grafico e il character design già stabiliti nel progetto; usa le immagini di riferimento allegate come vincolo visivo."),
     "",
+    "REFERENCE VISIVE DA ALLEGARE MANUALMENTE A CHATGPT",
+    referenceBrief,
+    "",
+    "Usa ogni immagine secondo la sua categoria, il nome e le istruzioni: character design = identità, proporzioni, volto, abiti e colori; ambiente/location = architettura, disposizione dello spazio, atmosfera e luce; oggetto/prop = forma e dettagli; stile grafico = tecnica di resa soltanto. Non confondere una reference di ambiente con il design del personaggio e non copiare automaticamente le pose se non richiesto.",
+    "IMPORTANTE: le immagini restano archiviate in Comic-Maker e non vengono trasferite automaticamente nella chat esterna. Prima di generare, allega manualmente in ChatGPT i file elencati sopra, possibilmente nello stesso ordine.",
+    "",
     "GRAMMATICA E STRUTTURA",
     "Layout: " + (layoutPatterns[page.layout]?.name || page.layout || "Cinematografica"),
     "Numero di vignette previsto: " + page.panelCount,
@@ -425,7 +465,8 @@ function buildPromptBrief(page) {
     "3. Specifica disposizione delle vignette, piani, direzione dei movimenti, sguardi, luce e dettagli indispensabili alla lettura.",
     "4. Proteggi la continuità dei personaggi e degli oggetti: non cambiare design, abiti o proporzioni senza richiesta.",
     "5. Non inserire testo casuale, lettering illeggibile o balloon inventati. Rispetta le battute indicate e lascia spazio pulito per il lettering quando necessario.",
-    "6. Restituisci anche una breve lista di elementi da evitare. Non generare un layout diverso da quello richiesto."
+    "6. Restituisci anche una breve lista di elementi da evitare. Non generare un layout diverso da quello richiesto.",
+    "7. Confronta le immagini di riferimento allegate con le relative etichette: mantieni ogni personaggio e ambiente riconoscibile e coerente, senza trasferire caratteristiche da una reference all'altra."
   ].join("\n");
 }
 
@@ -468,6 +509,32 @@ const layoutExamples = {
   action:"Esempio: una vignetta grande contiene il colpo decisivo, mentre quelle piccole preparano il movimento e mostrano la reazione.",
   splash:"Esempio: tutta la pagina è una sola immagine, per l'ingresso di un personaggio o una rivelazione spettacolare."
 };
+const referenceKindOptions = [['character','Character design / personaggio'],['environment','Ambiente / location'],['object','Oggetto / prop'],['style','Stile grafico / tecnica'],['other','Altro riferimento']];
+const referenceKindLabels = Object.fromEntries(referenceKindOptions);
+function renderReferenceCards(page) {
+ const refs=Array.isArray(page.references)?page.references:[];
+ if(!refs.length)return "<div class='reference-empty'>Non hai ancora aggiunto immagini. Puoi caricare un character sheet, un ambiente, un oggetto o un dettaglio da mantenere coerente.</div>";
+ return "<div class='reference-list'>"+refs.map((reference,index)=>{
+  const refId=escapeHTML(reference.id||String(index));
+  const label=reference.label||reference.imageName||("Reference "+(index+1));
+  return "<article class='reference-card'><div class='reference-preview'><img src='"+reference.imageData+"' alt='"+escapeHTML(label)+"' loading='lazy' /><span>REF "+String(index+1).padStart(2,'0')+"</span></div>"+
+   "<div class='reference-fields'><div class='field'><label>TIPO DI REFERENCE</label><select data-reference-field='kind' data-reference-id='"+refId+"'>"+renderPromptOptions(referenceKindOptions,reference.kind||'character')+"</select></div>"+
+   "<div class='field'><label>NOME / A CHI O A COSA SI RIFERISCE</label><input type='text' maxlength='100' data-reference-field='label' data-reference-id='"+refId+"' value='"+escapeHTML(label)+"' placeholder='Es. Ferdi — character sheet frontale' /></div>"+
+   "<div class='field'><label>ISTRUZIONI PER QUESTA REFERENCE</label><textarea rows='2' maxlength='500' data-reference-field='notes' data-reference-id='"+refId+"' placeholder='Es. Mantieni volto, proporzioni, felpa e colori. Non copiare la posa.'>"+escapeHTML(reference.notes||"")+"</textarea></div>"+
+   "<div class='reference-file-name'>"+escapeHTML(reference.imageName||'Immagine di riferimento')+(reference.width&&reference.height?" · "+reference.width+" × "+reference.height+" px":"")+"</div>"+
+   "<button type='button' class='reference-remove' data-action='remove-reference' data-reference-id='"+refId+"'>Rimuovi questa reference</button></div></article>";
+ }).join("")+"</div>";
+}
+function referenceFileExtension(reference) {
+ const mime=String(reference.imageType||'').toLowerCase();
+ const byMime={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'};
+ if(byMime[mime])return byMime[mime];
+ const ext=String(reference.imageName||'').split('.').pop().toLowerCase();
+ return ext?ext.replace('jpeg','jpg').replace(/[^a-z0-9]/gi,''):'png';
+}
+function referenceArchivePath(pageIndex,refIndex,reference) {
+ return "references/tavola-"+String(pageIndex+1).padStart(3,'0')+"/ref-"+String(refIndex+1).padStart(2,'0')+"-"+safeFileName(reference.label||reference.imageName||'reference')+"."+referenceFileExtension(reference);
+}
 function renderTechExplainer(kind, value) {
   const sources = { beat:promptBeatGuides, shot:promptShotGuides, composition:promptCompositionGuides };
   const guide = (sources[kind] || {})[value] || Object.values(sources[kind] || {})[0];
@@ -506,10 +573,16 @@ function renderFullPageStudio(page) {
     "<div class='field'><label for='promptComposition'>COME SONO DISPOSTI PERSONAGGI E OGGETTI? · COMPOSIZIONE</label><select id='promptComposition' data-field='promptComposition'>" + renderPromptOptions(promptCompositionOptions,page.promptComposition||'Diagonale dinamica') + "</select>" + renderTechExplainer('composition',page.promptComposition||'Diagonale dinamica') + "</div>" +
     "<div class='field'><label for='promptEmotion'>EMOZIONE / ATMOSFERA</label><input id='promptEmotion' data-field='promptEmotion' value='" + escapeHTML(page.promptEmotion||"") + "' placeholder='Es. tensione trattenuta, sorpresa, comicità assurda' /><small>Che sensazione deve arrivare al lettore?</small></div>" +
     "<div class='field'><label for='promptContinuity'>CONTINUITÀ CON LE ALTRE TAVOLE</label><textarea id='promptContinuity' data-field='promptContinuity' placeholder='Personaggi, abiti, oggetti, direzione di movimento, luogo, dettagli da non cambiare...'>" + escapeHTML(page.promptContinuity||"") + "</textarea><small>Indica cosa deve restare identico rispetto alle tavole vicine: aspetto, abiti, oggetti e posizione.</small></div>" +
-    "<div class='field'><label for='promptStyle'>STILE VISIVO / RIFERIMENTI</label><textarea id='promptStyle' data-field='promptStyle' placeholder='Mantieni il character design e lo stile grafico già stabiliti. Allegherò eventuali immagini di riferimento.'>" + escapeHTML(page.promptStyle||"") + "</textarea></div>" +
+    "<div class='field'><label for='promptStyle'>STILE VISIVO / RIFERIMENTI GENERALI</label><textarea id='promptStyle' data-field='promptStyle' placeholder='Descrivi lo stile generale del fumetto o le regole grafiche da rispettare.'>" + escapeHTML(page.promptStyle||"") + "</textarea></div></section>" +
+    "<div class='studio-divider'></div><section class='studio-section'><h3 class='inspector-section-title'>4 · Reference visive: personaggi, ambienti e oggetti</h3><p class='inspector-note'>Carica le immagini che vuoi usare come riferimento per questa tavola. Per ogni immagine specifica cosa rappresenta, a chi o a cosa si riferisce e quali dettagli devono essere mantenuti.</p>" +
+    renderReferenceCards(page) +
+    "<input id='referenceUpload' type='file' accept='image/*' multiple hidden /><div class='reference-upload-row'><button type='button' class='button button-outline' data-action='add-reference'>＋ Aggiungi immagini di riferimento</button><span>Massimo 8 immagini · 12 MB ciascuna</span></div>" +
+    "<div class='hint-card'><strong>Come verranno usate</strong><p>Le reference vengono salvate con la tavola e descritte nel briefing. Quando si apre ChatGPT dovrai allegare manualmente gli stessi file: il briefing spiegherà quali sono character design, ambienti, oggetti o riferimenti di stile.</p></div></section>" +
+    "<div class='studio-divider'></div><section class='studio-section'><h3 class='inspector-section-title'>5 · Regia e continuità</h3>" +
+    "<div class='prompt-direction' id='directionFeedback'>"
     "<div class='prompt-direction' id='directionFeedback'><span class='suggestion-tag'>AIUTO DI REGIA</span><p>" + escapeHTML(promptDirectionNote(page)) + "</p><small>Tavola " + (index+1) + " di " + state.pages.length + " · " + escapeHTML(layoutPatterns[page.layout]?.name||page.layout) + " · " + page.panelCount + " vignette</small></div></section>" +
-    "<div class='studio-divider'></div><section class='studio-section'><h3 class='inspector-section-title'>4 · Controllo grammaticale e leggibilità</h3><p class='inspector-note'>Controllo automatico di supporto: segnala alcune criticità comuni nei testi, ma non sostituisce una revisione editoriale.</p><div id='grammarFeedback'>" + renderGrammarFeedback(page) + "</div><div class='pill-row'><span class='pill'>Una voce per balloon</span><span class='pill'>Code di balloon chiare</span><span class='pill'>Testo leggibile</span><span class='pill'>SFX coerenti</span></div></section>" +
-    "<div class='studio-divider'></div><section class='studio-section'><h3 class='inspector-section-title'>5 · Prepara la tavola</h3><p class='inspector-note'>Un solo comando raccoglie tutto: testo, numero e struttura delle vignette, scelte di regia, suggerimenti grammaticali e continuità con le altre pagine. Il briefing viene copiato e ChatGPT si apre per completare il prompt visivo.</p><div class='prompt-actions'><button class='button button-primary button-full' data-action='prepare-page'>✦ Prepara tutta la pagina</button></div><div class='prompt-output'>" + output + "</div></section>" +
+    "<div class='studio-divider'></div><section class='studio-section'><h3 class='inspector-section-title'>6 · Controllo grammaticale e leggibilità</h3><p class='inspector-note'>Controllo automatico di supporto: segnala alcune criticità comuni nei testi, ma non sostituisce una revisione editoriale.</p><div id='grammarFeedback'>" + renderGrammarFeedback(page) + "</div><div class='pill-row'><span class='pill'>Una voce per balloon</span><span class='pill'>Code di balloon chiare</span><span class='pill'>Testo leggibile</span><span class='pill'>SFX coerenti</span></div></section>" +
+    "<div class='studio-divider'></div><section class='studio-section'><h3 class='inspector-section-title'>7 · Prepara la tavola</h3><p class='inspector-note'>Un solo comando raccoglie testo, struttura, regia, controlli grammaticali, reference e continuità con le tavole vicine. Il briefing viene copiato e ChatGPT si apre per completare il prompt visivo.</p><div class='prompt-actions'><button class='button button-primary button-full' data-action='prepare-page'>✦ Prepara tutta la pagina</button></div><div class='prompt-output'>" + output + "</div></section>" +
     "<div class='hint-card'><strong>Dopo la preparazione</strong><p>In ChatGPT potrai controllare le scelte proposte e completare il prompt. Genera l'immagine, scaricala e importala in questa stessa scheda: resterà collegata alla tavola selezionata.</p></div>";
 }
 function refreshInlineGuidance(page, field) {
@@ -546,7 +619,11 @@ function openPromptInChatGPT() {
   }
   renderInspector();
   const chatWindow=window.open("https://chatgpt.com/","_blank","noopener,noreferrer");
-  copyTextToClipboard(brief).then(()=>showToast(chatWindow?"Briefing copiato: incollalo nella nuova chat":"Briefing copiato: apri ChatGPT e incollalo"))
+  const referenceCount = (page.references || []).filter(reference => reference.imageData).length;
+  const copiedMessage = referenceCount
+    ? "Briefing copiato. In ChatGPT allega anche le " + referenceCount + " immagini di riferimento caricate qui."
+    : "Briefing copiato: incollalo nella nuova chat di ChatGPT";
+  copyTextToClipboard(brief).then(()=>showToast(chatWindow ? copiedMessage : "Apri ChatGPT e incolla il briefing. " + (referenceCount ? "Allega anche le reference." : "")))
     .catch(()=>showToast("ChatGPT aperto: copia il briefing dal riquadro"));
 }
 
@@ -649,6 +726,14 @@ function makeScriptDocument() {
     if(page.notes) lines.push('', `Funzione narrativa: ${page.notes}`);
     if(page.script) lines.push('', '### Sceneggiatura', page.script);
     if(page.promptIdea) lines.push('', '### Appunto per la generazione dell’immagine', page.promptIdea);
+    if((page.references || []).length) {
+      lines.push('', '### Reference visive');
+      (page.references || []).forEach((reference,refIndex) => {
+        lines.push('- REF ' + (refIndex+1) + ': ' + (referenceKindLabels[reference.kind] || 'Altro riferimento') + ' — ' + (reference.label || reference.imageName || 'Senza nome'));
+        if(reference.notes) lines.push('  - Indicazioni: ' + reference.notes);
+        lines.push('  - File: ' + (reference.imageName || 'immagine di riferimento'));
+      });
+    }
     if(page.promptBrief) lines.push('', '### Briefing di regia per ChatGPT', page.promptBrief);
     if(page.imageName) lines.push('', `Immagine originale: ${page.imageName}`);
     lines.push('');
@@ -658,17 +743,22 @@ function makeScriptDocument() {
 function buildExportZip() {
   if (!state.pages.length) throw new Error('Aggiungi almeno una tavola prima di esportare.');
   const entries = [];
-  const manifest = {project:state.title, exportedAt:new Date().toISOString(), readingOrder:state.pages.map((page,index)=>({number:index+1,title:page.title||`Tavola ${index+1}`,chapter:page.chapter||'',image:page.imageData?`tavole/${String(index+1).padStart(3,'0')}-${safeFileName(page.imageName||page.title||'tavola')}`:null,layout:page.layout,panelCount:page.panelCount,notes:page.notes,script:page.script,promptIdea:page.promptIdea||'',promptBeat:page.promptBeat||'',promptShot:page.promptShot||'',promptComposition:page.promptComposition||'',promptEmotion:page.promptEmotion||'',promptContinuity:page.promptContinuity||'',promptStyle:page.promptStyle||'',promptBrief:page.promptBrief||''}))};
+  const manifest = {project:state.title, exportedAt:new Date().toISOString(), readingOrder:state.pages.map((page,index)=>({number:index+1,title:page.title||`Tavola ${index+1}`,chapter:page.chapter||'',image:page.imageData?`tavole/${String(index+1).padStart(3,'0')}-${safeFileName(page.imageName||page.title||'tavola')}`:null,layout:page.layout,panelCount:page.panelCount,notes:page.notes,script:page.script,promptIdea:page.promptIdea||'',promptBeat:page.promptBeat||'',promptShot:page.promptShot||'',promptComposition:page.promptComposition||'',promptEmotion:page.promptEmotion||'',promptContinuity:page.promptContinuity||'',promptStyle:page.promptStyle||'',promptBrief:page.promptBrief||'',references:(page.references||[]).map((reference,refIndex)=>({kind:reference.kind||'other',label:reference.label||reference.imageName||'',notes:reference.notes||'',file:reference.imageData?referenceArchivePath(index,refIndex,reference):null}))}))};
   state.pages.forEach((page,index)=>{
-    if(!page.imageData) return;
-    const mimeExt = ({'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'})[String(page.imageType || '').toLowerCase()];
-    const fileExt = String(page.imageName || '').split('.').pop().toLowerCase();
-    const ext = mimeExt || (fileExt ? fileExt.replace('jpeg','jpg').replace(/[^a-z0-9]/gi,'') : 'png');
-    entries.push({name:`tavole/${String(index+1).padStart(3,'0')}-${safeFileName(page.imageName||page.title||'tavola')}.${ext}`,data:dataUrlToBytes(page.imageData)});
+    if(page.imageData) {
+      const mimeExt = ({'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'})[String(page.imageType || '').toLowerCase()];
+      const fileExt = String(page.imageName || '').split('.').pop().toLowerCase();
+      const ext = mimeExt || (fileExt ? fileExt.replace('jpeg','jpg').replace(/[^a-z0-9]/gi,'') : 'png');
+      const path = "tavole/" + String(index+1).padStart(3,'0') + "-" + safeFileName(page.imageName||page.title||'tavola') + "." + ext;
+      entries.push({name:path,data:dataUrlToBytes(page.imageData)});
+    }
+    (page.references || []).forEach((reference,refIndex)=>{
+      if(reference.imageData) entries.push({name:referenceArchivePath(index,refIndex,reference),data:dataUrlToBytes(reference.imageData)});
+    });
   });
   entries.push({name:'sequenza.json',data:JSON.stringify(manifest,null,2)});
   entries.push({name:'sceneggiatura.md',data:makeScriptDocument()});
-  entries.push({name:'LEGGIMI.txt',data:'Comic-Maker — archivio Topoloni K.O.\n\nLe immagini nella cartella tavole/ sono ordinate secondo la sequenza di lettura.\nsequenza.json contiene metadati e ordine delle pagine.\nsceneggiatura.md contiene note narrative e dialoghi.\n\nLe pagine senza immagine sono presenti nei metadati e nella sceneggiatura.'});
+  entries.push({name:'LEGGIMI.txt',data:'Comic-Maker — archivio Topoloni K.O.\n\nLe immagini nella cartella tavole/ sono ordinate secondo la sequenza di lettura.\nLe reference visive sono nella cartella references/, organizzate per tavola.\nsequenza.json contiene metadati, ordine delle pagine e collegamenti alle reference.\nsceneggiatura.md contiene note narrative, dialoghi e descrizioni delle reference.\n\nLe pagine senza immagine sono presenti nei metadati e nella sceneggiatura.'});
   const blob = createZip(entries);
   return { blob, filename: `${safeFileName(state.title)}-tavole.zip` };
 }
@@ -923,6 +1013,19 @@ pageListEl.addEventListener('drop',event=>{
   const [item]=state.pages.splice(from,1);state.pages.splice(to,0,item);state.selectedId=draggedId;draggedId=null;render();scheduleSave();
 });
 inspectorEl.addEventListener('input',event=>{
+  const referenceField = event.target.dataset.referenceField;
+  const referenceId = event.target.dataset.referenceId;
+  if(referenceField && referenceId) {
+    const page = selectedPage(); if(!page)return;
+    const index = state.pages.findIndex(item=>item.id===page.id);
+    const references = [...(page.references || [])];
+    const refIndex = references.findIndex(reference=>String(reference.id)===String(referenceId));
+    if(refIndex < 0)return;
+    references[refIndex] = {...references[refIndex],[referenceField]:event.target.value};
+    state.pages[index] = {...page,references,promptBrief:''};
+    scheduleSave();
+    return;
+  }
   const field=event.target.dataset.field; if(!field)return;
   const page=selectedPage(); if(!page)return;
   let value=event.target.value;
@@ -936,12 +1039,39 @@ inspectorEl.addEventListener('input',event=>{
   renderSequence(); renderCanvas(); scheduleSave();
 });
 inspectorEl.addEventListener('change',event=>{
+  if(event.target.id==='referenceUpload') {
+    importReferenceImages(event.target.files).finally(()=>{event.target.value='';});
+    return;
+  }
+  const referenceField = event.target.dataset.referenceField;
+  const referenceId = event.target.dataset.referenceId;
+  if(referenceField && referenceId) {
+    const page = selectedPage(); if(!page)return;
+    const index = state.pages.findIndex(item=>item.id===page.id);
+    const references = [...(page.references || [])];
+    const refIndex = references.findIndex(reference=>String(reference.id)===String(referenceId));
+    if(refIndex < 0)return;
+    references[refIndex] = {...references[refIndex],[referenceField]:event.target.value};
+    state.pages[index] = {...page,references,promptBrief:''};
+    scheduleSave();
+    return;
+  }
   const field=event.target.dataset.field;
   if(field==='panelCount'){const page=selectedPage();updatePage(page.id,{panelCount:Number(event.target.value)});return;}
   if(['promptBeat','promptShot','promptComposition'].includes(field)){const page=selectedPage();if(page)refreshInlineGuidance(page,field);}
 });
 inspectorEl.addEventListener('click',event=>{
-  const action=event.target.closest('[data-action]')?.dataset.action;
+  const actionButton = event.target.closest('[data-action]');
+  const action = actionButton?.dataset.action;
+  if(action==='add-reference') { $('#referenceUpload')?.click(); return; }
+  if(action==='remove-reference') {
+    const page = selectedPage(); if(!page)return;
+    const referenceId = actionButton.dataset.referenceId;
+    const references = (page.references || []).filter(reference=>String(reference.id)!==String(referenceId));
+    updatePage(page.id,{references,promptBrief:''});
+    showToast('Reference rimossa');
+    return;
+  }
   if(action==='prepare-page'){openPromptInChatGPT();return;}
   if(action==='copy-prompt'){copyCurrentPromptBrief();return;}
   if(action==='open-prompt-chatgpt'){openPromptInChatGPT();return;}
