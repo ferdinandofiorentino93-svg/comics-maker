@@ -195,10 +195,28 @@ function createPage(data = {}) {
 async function importImages(fileList) {
   const files = [...fileList].filter(file => file.type.startsWith('image/'));
   if (!files.length) return;
+  const selected = selectedPage();
+  let targetDraftId = selected && !selected.imageData ? selected.id : null;
   for (const file of files) {
     const imageData = await fileToDataURL(file);
     const dims = await imageDimensions(imageData);
-    createPage({ imageData, imageName: file.name, imageType: file.type || 'image/png', width: dims.width, height: dims.height, title: file.name.replace(/\.[^.]+$/, '') });
+    const targetDraft = targetDraftId ? state.pages.find(page => page.id === targetDraftId) : null;
+    const imageDetails = {
+      imageData,
+      imageName: file.name,
+      imageType: file.type || 'image/png',
+      width: dims.width,
+      height: dims.height
+    };
+    if (targetDraft) {
+      updatePage(targetDraft.id, {
+        ...imageDetails,
+        title: targetDraft.title?.trim() || file.name.replace(/\.[^.]+$/, '')
+      });
+      targetDraftId = null;
+    } else {
+      createPage({ ...imageDetails, title: file.name.replace(/\.[^.]+$/, '') });
+    }
   }
   showToast(`${files.length} tavol${files.length === 1 ? 'a importata' : 'e importate'}`);
 }
