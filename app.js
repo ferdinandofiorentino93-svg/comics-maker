@@ -418,25 +418,100 @@ function buildPromptBrief(page) {
     "6. Restituisci anche una breve lista di elementi da evitare. Non generare un layout diverso da quello richiesto."
   ].join("\n");
 }
-function renderPromptStudio(page) {
-  const index = state.pages.indexOf(page);
-  const grammar = getGrammarSuggestions(page).slice(0,2);
-  const output = page.promptBrief
-    ? "<div class='field'><label for='promptBriefOutput'>BRIEF PRONTO PER CHATGPT</label><textarea id='promptBriefOutput' class='prompt-brief-output' readonly>" + escapeHTML(page.promptBrief) + "</textarea><small>Include sceneggiatura, regia, grammatica e contesto delle tavole adiacenti.</small></div>"
-    : "<div class='prompt-empty'>Il briefing comparirà qui dopo aver preparato la scheda.</div>";
-  return "<div class='prompt-lead'><span class='section-kicker'>DAL TUO APPUNTO ALL'IMMAGINE</span><h3 class='inspector-section-title'>Costruiamo il prompt insieme</h3><p>Scrivi quello che immagini, anche in modo grezzo. La scheda raccoglie regia, grammatica del fumetto e continuità della sequenza per preparare una richiesta completa da passare a ChatGPT.</p></div>" +
-    "<div class='field'><label for='promptIdea'>1 · COSA VUOI RACCONTARE / APPUNTO GREZZO</label><textarea id='promptIdea' data-field='promptIdea' class='prompt-idea' placeholder='Es. Ferdi entra nella stanza, vede il rivale in fondo e capisce che è una trappola...'>" + escapeHTML(page.promptIdea || "") + "</textarea><small>Non serve conoscere già il linguaggio tecnico: descrivi cosa deve succedere e cosa deve provare il lettore.</small></div>" +
-    "<div class='field-row'><div class='field'><label for='promptBeat'>FUNZIONE NARRATIVA</label><select id='promptBeat' data-field='promptBeat'>" + renderPromptOptions(promptBeatOptions,page.promptBeat||'action') + "</select></div><div class='field'><label for='promptShot'>INQUADRATURA PRINCIPALE</label><select id='promptShot' data-field='promptShot'>" + renderPromptOptions(promptShotOptions,page.promptShot||'Campo medio') + "</select></div></div>" +
-    "<div class='field'><label for='promptComposition'>COMPOSIZIONE / GUIDA DELL'OCCHIO</label><select id='promptComposition' data-field='promptComposition'>" + renderPromptOptions(promptCompositionOptions,page.promptComposition||'Diagonale dinamica') + "</select></div>" +
-    "<div class='field'><label for='promptEmotion'>EMOZIONE / ATMOSFERA</label><input id='promptEmotion' data-field='promptEmotion' value='" + escapeHTML(page.promptEmotion||"") + "' placeholder='Es. tensione trattenuta, sorpresa, comicità assurda' /></div>" +
-    "<div class='field'><label for='promptContinuity'>CONTINUITÀ CON LE ALTRE TAVOLE</label><textarea id='promptContinuity' data-field='promptContinuity' placeholder='Personaggi, abiti, oggetti, direzione di movimento, luogo, dettagli da non cambiare...'>" + escapeHTML(page.promptContinuity||"") + "</textarea></div>" +
-    "<div class='field'><label for='promptStyle'>STILE VISIVO / RIFERIMENTI</label><textarea id='promptStyle' data-field='promptStyle' placeholder='Mantieni il character design e lo stile grafico già stabiliti. Allegherò eventuali immagini di riferimento.'>" + escapeHTML(page.promptStyle||"") + "</textarea></div>" +
-    "<div class='prompt-direction'><span class='suggestion-tag'>AIUTO REGIA</span><p>" + escapeHTML(promptDirectionNote(page)) + "</p><small>Tavola " + (index+1) + " di " + state.pages.length + " · " + (layoutPatterns[page.layout]?.name||page.layout) + " · " + page.panelCount + " vignette previste</small></div>" +
-    "<div class='prompt-grammar'><span class='suggestion-tag'>GRAMMATICA DEL FUMETTO</span>" + grammar.map(item=>"<p><strong>"+escapeHTML(item.title)+":</strong> "+escapeHTML(item.body)+"</p>").join("") + "<small>Controlli locali di supporto: la valutazione narrativa finale verrà fatta insieme al prompt.</small></div>" +
-    "<div class='prompt-actions'><button class='button button-primary' data-action='create-prompt'>Prepara briefing per ChatGPT</button></div>" +
-    "<div class='prompt-output'>" + output + "<div class='prompt-actions'><button class='button button-outline' data-action='copy-prompt' "+(page.promptBrief?"":"disabled")+">Copia briefing</button><button class='button button-publish' data-action='open-prompt-chatgpt'>Copia e apri ChatGPT ↗</button></div></div>" +
-    "<div class='hint-card'><strong>Il flusso di lavoro</strong><p>1. Prepara il briefing qui. 2. ChatGPT lo trasforma in un prompt visivo definitivo e genera l'immagine. 3. Scarica l'immagine e importala in questa tavola. 4. Riordina le tavole nella sequenza. L'immagine importata resta collegata a questa scheda.</p></div>";
+
+const promptBeatGuides = {
+  intro: { title:"Introduzione / establishing", description:"Serve a far capire al lettore dove siamo e chi si trova nella scena, prima che inizi l'azione.", example:"Una vignetta ampia mostra la palestra, il ring e i due avversari prima del combattimento." },
+  dialogue: { title:"Dialogo / confronto", description:"La scena si concentra su due o più personaggi che parlano, si sfidano o si scambiano informazioni.", example:"Un personaggio a sinistra e uno a destra si guardano mentre discutono." },
+  action: { title:"Azione / impatto", description:"La vignetta deve rendere chiaro un movimento, un colpo o una conseguenza fisica.", example:"Un pugno parte, attraversa lo spazio e arriva all'avversario: il lettore capisce subito la direzione." },
+  reaction: { title:"Reazione", description:"Mostra come un personaggio reagisce a qualcosa che ha appena visto, sentito o subito.", example:"Dopo il colpo, vediamo gli occhi spalancati dell'avversario." },
+  reveal: { title:"Rivelazione", description:"Fa scoprire un dettaglio o un personaggio al momento giusto, creando sorpresa o cambiando il significato della scena.", example:"Una porta si apre e nella vignetta successiva compare il vero antagonista." },
+  suspense: { title:"Suspense / attesa", description:"Trattiene un'informazione e fa aspettare il lettore, senza rendere confusa la scena.", example:"Un'ombra si avvicina dietro una tenda, ma non vediamo ancora chi sia." },
+  transition: { title:"Transizione", description:"Collega due momenti o luoghi diversi, così il passaggio di tempo o spazio è comprensibile.", example:"Una vignetta mostra il sole che tramonta e la successiva una strada di notte." },
+  emotion: { title:"Pausa emotiva", description:"Rallenta l'azione e lascia spazio a un sentimento o a un pensiero importante.", example:"Dopo una sconfitta, il protagonista resta seduto in silenzio mentre la palestra si svuota." }
+};
+const promptShotGuides = {
+  "Campo lunghissimo": { title:"Campo lunghissimo", description:"L'ambiente occupa quasi tutta l'immagine; i personaggi sono piccoli. Serve a mostrare un luogo enorme o l'isolamento.", example:"Il protagonista è un puntino in mezzo a uno stadio gigantesco." },
+  "Campo lungo": { title:"Campo lungo", description:"Vediamo il personaggio a figura intera e anche lo spazio che lo circonda. Si capisce bene dove si trova e cosa sta facendo.", example:"Due combattenti sono visibili dalla testa ai piedi sul ring." },
+  "Campo medio": { title:"Campo medio", description:"Il personaggio e la sua azione sono ben visibili, ma resta abbastanza ambiente per capire la situazione. È un buon equilibrio tra gesto e contesto.", example:"Vediamo il lottatore quasi a figura intera mentre carica un pugno e l'avversario davanti a lui." },
+  "Mezzo busto": { title:"Mezzo busto", description:"L'inquadratura taglia circa all'altezza della vita o del busto. Fa leggere bene gesti, mani e dialoghi.", example:"Due personaggi parlano faccia a faccia, visibili dalla vita in su." },
+  "Primo piano": { title:"Primo piano", description:"Il volto occupa gran parte della vignetta. Serve per dare importanza a uno sguardo o a un'espressione.", example:"Vediamo il viso del protagonista che capisce di essere stato tradito." },
+  "Primissimo piano": { title:"Primissimo piano", description:"Mostra una parte molto ravvicinata del volto o del corpo. È più intenso del primo piano e va usato per un momento importante.", example:"Solo gli occhi del personaggio, spalancati per la paura." },
+  "Dettaglio": { title:"Dettaglio", description:"Isola un oggetto o una piccola parte del corpo, così il lettore nota qualcosa di preciso.", example:"Una mano stringe una carta nascosta sotto il tavolo." },
+  "Soggettiva (POV)": { title:"Soggettiva (POV)", description:"Vediamo la scena come se guardassimo attraverso gli occhi di un personaggio.", example:"Inquadriamo il rivale esattamente dal punto di vista del protagonista." },
+  "Over the shoulder": { title:"Over the shoulder", description:"La scena è vista da dietro la spalla di un personaggio; la sua spalla resta in primo piano e l'altro è davanti.", example:"Da dietro Ferdi vediamo il suo avversario che gli parla." },
+  "Plongée": { title:"Plongée (dall'alto)", description:"La scena è osservata dall'alto verso il basso. Può far sembrare un personaggio piccolo, esposto o in difficoltà.", example:"Vediamo dall'alto il protagonista a terra al centro del ring." },
+  "Contre-plongée": { title:"Contre-plongée (dal basso)", description:"La scena è osservata dal basso verso l'alto. Può rendere un personaggio imponente o minaccioso.", example:"Dal livello del pavimento guardiamo il campione che incombe sopra di noi." },
+  "Dutch angle": { title:"Dutch angle (inquadratura inclinata)", description:"L'immagine è ruotata e l'orizzonte è storto. Comunica instabilità, caos o disorientamento.", example:"Durante una caduta, il ring e le corde appaiono inclinati." }
+};
+const promptCompositionGuides = {
+  "Triangolare": { title:"Composizione triangolare", description:"I tre elementi più importanti vengono disposti idealmente ai vertici di un triangolo. L'occhio passa dall'uno all'altro.", example:"Il volto del protagonista in alto, il rivale in basso a sinistra e la palla tra loro in basso a destra." },
+  "Diagonale dinamica": { title:"Diagonale dinamica", description:"Corpi, sguardi o movimento seguono una linea obliqua, dando energia e direzione alla scena.", example:"Il pugno parte dal basso a sinistra e colpisce verso l'alto a destra." },
+  "Simmetrica": { title:"Composizione simmetrica", description:"Gli elementi sono distribuiti in modo equilibrato ai due lati. Trasmette ordine, sfida o solennità.", example:"Due avversari si fronteggiano, uno a sinistra e uno a destra, come in uno specchio." },
+  "Sbilanciata / tensione": { title:"Composizione sbilanciata", description:"Il soggetto è spostato verso un lato e lascia uno spazio vuoto o una massa visiva dall'altra parte. Crea attesa o disagio.", example:"Il protagonista è schiacciato sul bordo sinistro e guarda il grande spazio vuoto a destra." },
+  "Campo largo con spazio negativo": { title:"Spazio negativo", description:"Si lascia molto spazio libero attorno al soggetto. Il vuoto diventa parte del racconto e lo fa sembrare solo o vulnerabile.", example:"Un personaggio è piccolo in un corridoio quasi completamente vuoto." },
+  "Primo piano isolato": { title:"Primo piano isolato", description:"Un volto o un oggetto viene separato visivamente dal resto, senza elementi che rubino l'attenzione.", example:"Il viso del personaggio è al centro, con sfondo semplice e pochi dettagli." },
+  "Profondità a più piani": { title:"Profondità a più piani", description:"La scena usa elementi vicini, intermedi e lontani per creare profondità e far capire le distanze.", example:"Una mano enorme in primo piano, i due lottatori al centro e il pubblico sullo sfondo." }
+};
+const layoutExamples = {
+  cinematic:"Esempio: alterna una vignetta ampia per mostrare il luogo e vignette più strette per avvicinarti ai personaggi.",
+  classic:"Esempio: quattro vignette regolari, comode per una conversazione o una sequenza spiegata con chiarezza.",
+  action:"Esempio: una vignetta grande contiene il colpo decisivo, mentre quelle piccole preparano il movimento e mostrano la reazione.",
+  splash:"Esempio: tutta la pagina è una sola immagine, per l'ingresso di un personaggio o una rivelazione spettacolare."
+};
+function renderTechExplainer(kind, value) {
+  const sources = { beat:promptBeatGuides, shot:promptShotGuides, composition:promptCompositionGuides };
+  const guide = (sources[kind] || {})[value] || Object.values(sources[kind] || {})[0];
+  if (!guide) return "";
+  return "<div class='tech-explainer'><strong>" + escapeHTML(guide.title) + "</strong><p>" + escapeHTML(guide.description) + "</p><p class='tech-example'><b>Esempio:</b> " + escapeHTML(guide.example) + "</p></div>";
 }
+function renderLayoutChoices(page) {
+  return "<div class='layout-choice-grid'>" + Object.entries(layoutPatterns).map(([key,layout]) =>
+    "<button class='layout-card " + (page.layout===key ? "selected" : "") + "' data-layout='" + key + "'>" +
+    makeLayoutMini(key) + "<span class='layout-copy'><strong>" + escapeHTML(layout.name) + "</strong><small>" + escapeHTML(layout.description) + "</small><small class='layout-example'>" + escapeHTML(layoutExamples[key]) + "</small></span></button>"
+  ).join("") + "</div>";
+}
+function renderGrammarFeedback(page) {
+  return getGrammarSuggestions(page).map(item =>
+    "<div class='suggestion " + escapeHTML(item.kind) + "'><span class='suggestion-tag'>" + escapeHTML(item.tag) + "</span><strong>" + escapeHTML(item.title) + "</strong><p>" + escapeHTML(item.body) + "</p></div>"
+  ).join("");
+}
+function renderFullPageStudio(page) {
+  const index = state.pages.indexOf(page);
+  const position = String(index+1).padStart(2,'0') + " / " + String(state.pages.length).padStart(2,'0');
+  const output = page.promptBrief
+    ? "<div class='field'><label for='promptBriefOutput'>BRIEFING COMPLETO PREPARATO</label><textarea id='promptBriefOutput' class='prompt-brief-output' readonly>" + escapeHTML(page.promptBrief) + "</textarea><small>Qui trovi tutto ciò che è stato raccolto: sceneggiatura, struttura, regia, linguaggio visivo, controlli grammaticali e continuità.</small></div>"
+    : "<div class='prompt-empty'>Dopo aver premuto “Prepara tutta la pagina”, il briefing completo verrà copiato e ChatGPT si aprirà in una nuova scheda. Se il passaggio automatico non riesce, potrai copiarlo da qui.</div>";
+  return "<div class='prompt-lead'><span class='section-kicker'>UN'UNICA SCHEDA / TUTTA LA TAVOLA</span><h3 class='inspector-section-title'>Progetta la pagina completa</h3><p>Qui trovi tutto insieme: contenuto, vignette, regia, linguaggio visivo e controllo dei dialoghi. Non devi conoscere i termini tecnici: sotto ogni scelta trovi una spiegazione e un esempio concreto. Compila ciò che sai; il resto potrà essere proposto in base alla scena.</p></div>" +
+    "<section class='studio-section'><h3 class='inspector-section-title'>1 · Contenuto e sceneggiatura</h3>" +
+    "<div class='field'><label for='pageTitle'>TITOLO / RIFERIMENTO</label><input id='pageTitle' data-field='title' value='" + escapeHTML(page.title||"") + "' placeholder=\"Es. L'inizio dello scontro\" /></div>" +
+    "<div class='field'><label for='chapterName'>CAPITOLO</label><input id='chapterName' data-field='chapter' value='" + escapeHTML(page.chapter||"") + "' placeholder='Capitolo 1' /></div>" +
+    "<div class='field'><label for='pageNotes'>FUNZIONE NARRATIVA DELLA TAVOLA</label><textarea id='pageNotes' data-field='notes' placeholder='Cosa deve ottenere questa pagina? Es. introdurre il rivale e creare tensione.'>" + escapeHTML(page.notes||"") + "</textarea><small>In una frase: perché questa pagina è importante nella storia?</small></div>" +
+    "<div class='field'><label for='pageScript'>SCENEGGIATURA E DIALOGHI</label><textarea id='pageScript' class='script-field' data-field='script' placeholder='V1 — I due avversari si fronteggiano.\\nFERDI: Questa volta non scappo!\\nV2 — Il rivale sorride.\\nSFX: BOOM!'>" + escapeHTML(page.script||"") + "</textarea><small>Puoi indicare V1, V2… per le vignette. Scrivi le battute come PERSONAGGIO: testo, gli effetti sonori come SFX: BOOM! e le didascalie come DIDASCALIA: testo.</small></div>" +
+    "<div class='field-row'><div class='field'><label for='panelCount'>NUMERO DI VIGNETTE</label><select id='panelCount' data-field='panelCount'>" + [1,2,3,4,5,6,7,8,9].map(n=>"<option value='"+n+"' "+(page.panelCount===n?"selected":"")+">"+n+"</option>").join("") + "</select></div><div class='field'><label>POSIZIONE NELLA SEQUENZA</label><div class='field-input-static'>" + position + "</div></div></div></section>" +
+    "<div class='studio-divider'></div><section class='studio-section'><h3 class='inspector-section-title'>2 · Struttura grafica della pagina</h3><p class='inspector-note'>Scegli come distribuire le vignette. La struttura cambia il ritmo con cui il lettore scopre le informazioni.</p>" + renderLayoutChoices(page) + "</section>" +
+    "<div class='studio-divider'></div><section class='studio-section'><h3 class='inspector-section-title'>3 · Regia e linguaggio visivo</h3>" +
+    "<div class='field'><label for='promptIdea'>COSA DEVE SUCCEDERE NELL'IMMAGINE?</label><textarea id='promptIdea' data-field='promptIdea' class='prompt-idea' placeholder='Es. Ferdi entra nella stanza, vede il rivale in fondo e capisce che è una trappola...'>" + escapeHTML(page.promptIdea||"") + "</textarea><small>Descrivi la scena con parole tue, anche in modo grezzo. Non occorre usare termini da regista.</small></div>" +
+    "<div class='field'><label for='promptBeat'>CHE TIPO DI MOMENTO È?</label><select id='promptBeat' data-field='promptBeat'>" + renderPromptOptions(promptBeatOptions,page.promptBeat||'action') + "</select>" + renderTechExplainer('beat',page.promptBeat||'action') + "</div>" +
+    "<div class='field'><label for='promptShot'>DA QUALE DISTANZA VEDIAMO LA SCENA? · INQUADRATURA</label><select id='promptShot' data-field='promptShot'>" + renderPromptOptions(promptShotOptions,page.promptShot||'Campo medio') + "</select>" + renderTechExplainer('shot',page.promptShot||'Campo medio') + "</div>" +
+    "<div class='field'><label for='promptComposition'>COME SONO DISPOSTI PERSONAGGI E OGGETTI? · COMPOSIZIONE</label><select id='promptComposition' data-field='promptComposition'>" + renderPromptOptions(promptCompositionOptions,page.promptComposition||'Diagonale dinamica') + "</select>" + renderTechExplainer('composition',page.promptComposition||'Diagonale dinamica') + "</div>" +
+    "<div class='field'><label for='promptEmotion'>EMOZIONE / ATMOSFERA</label><input id='promptEmotion' data-field='promptEmotion' value='" + escapeHTML(page.promptEmotion||"") + "' placeholder='Es. tensione trattenuta, sorpresa, comicità assurda' /><small>Che sensazione deve arrivare al lettore?</small></div>" +
+    "<div class='field'><label for='promptContinuity'>CONTINUITÀ CON LE ALTRE TAVOLE</label><textarea id='promptContinuity' data-field='promptContinuity' placeholder='Personaggi, abiti, oggetti, direzione di movimento, luogo, dettagli da non cambiare...'>" + escapeHTML(page.promptContinuity||"") + "</textarea><small>Indica cosa deve restare identico rispetto alle tavole vicine: aspetto, abiti, oggetti e posizione.</small></div>" +
+    "<div class='field'><label for='promptStyle'>STILE VISIVO / RIFERIMENTI</label><textarea id='promptStyle' data-field='promptStyle' placeholder='Mantieni il character design e lo stile grafico già stabiliti. Allegherò eventuali immagini di riferimento.'>" + escapeHTML(page.promptStyle||"") + "</textarea></div>" +
+    "<div class='prompt-direction' id='directionFeedback'><span class='suggestion-tag'>AIUTO DI REGIA</span><p>" + escapeHTML(promptDirectionNote(page)) + "</p><small>Tavola " + (index+1) + " di " + state.pages.length + " · " + escapeHTML(layoutPatterns[page.layout]?.name||page.layout) + " · " + page.panelCount + " vignette</small></div></section>" +
+    "<div class='studio-divider'></div><section class='studio-section'><h3 class='inspector-section-title'>4 · Controllo grammaticale e leggibilità</h3><p class='inspector-note'>Controllo automatico di supporto: segnala alcune criticità comuni nei testi, ma non sostituisce una revisione editoriale.</p><div id='grammarFeedback'>" + renderGrammarFeedback(page) + "</div><div class='pill-row'><span class='pill'>Una voce per balloon</span><span class='pill'>Code di balloon chiare</span><span class='pill'>Testo leggibile</span><span class='pill'>SFX coerenti</span></div></section>" +
+    "<div class='studio-divider'></div><section class='studio-section'><h3 class='inspector-section-title'>5 · Prepara la tavola</h3><p class='inspector-note'>Un solo comando raccoglie tutto: testo, numero e struttura delle vignette, scelte di regia, suggerimenti grammaticali e continuità con le altre pagine. Il briefing viene copiato e ChatGPT si apre per completare il prompt visivo.</p><div class='prompt-actions'><button class='button button-primary button-full' data-action='prepare-page'>✦ Prepara tutta la pagina</button></div><div class='prompt-output'>" + output + "</div></section>" +
+    "<div class='hint-card'><strong>Dopo la preparazione</strong><p>In ChatGPT potrai controllare le scelte proposte e completare il prompt. Genera l'immagine, scaricala e importala in questa stessa scheda: resterà collegata alla tavola selezionata.</p></div>";
+}
+function refreshInlineGuidance(page, field) {
+  if (field === 'promptBeat' && $('#promptBeat')) $('#promptBeat').parentElement.querySelector('.tech-explainer').outerHTML = renderTechExplainer('beat',page.promptBeat||'action');
+  if (field === 'promptShot' && $('#promptShot')) $('#promptShot').parentElement.querySelector('.tech-explainer').outerHTML = renderTechExplainer('shot',page.promptShot||'Campo medio');
+  if (field === 'promptComposition' && $('#promptComposition')) $('#promptComposition').parentElement.querySelector('.tech-explainer').outerHTML = renderTechExplainer('composition',page.promptComposition||'Diagonale dinamica');
+  const direction = $('#directionFeedback');
+  if (direction) direction.innerHTML = "<span class='suggestion-tag'>AIUTO DI REGIA</span><p>" + escapeHTML(promptDirectionNote(page)) + "</p><small>Tavola " + (state.pages.indexOf(page)+1) + " di " + state.pages.length + " · " + escapeHTML(layoutPatterns[page.layout]?.name||page.layout) + " · " + page.panelCount + " vignette</small>";
+  const grammar = $('#grammarFeedback');
+  if (grammar && field === 'script') grammar.innerHTML = renderGrammarFeedback(page);
+}
+
 function copyTextToClipboard(text) {
   if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
   return Promise.reject(new Error("Copia negli appunti non disponibile in questo browser"));
@@ -453,7 +528,7 @@ function openPromptInChatGPT() {
   const page=selectedPage();
   if(!page){showToast("Crea o seleziona prima una tavola");return;}
   const brief=page.promptBrief||buildPromptBrief(page);
-  state.activeTab='prompt';
+  state.activeTab='page';
   if(!page.promptBrief){
     const i=state.pages.findIndex(item=>item.id===page.id);
     state.pages[i]={...page,promptBrief:brief};
@@ -500,14 +575,10 @@ function renderLayout(page) {
 function renderInspector() {
   const page = selectedPage();
   if (!page) {
-    inspectorEl.innerHTML = `<div class="empty-inspector"><div class="section-kicker">PANNELLO EDITORIALE</div><h3 class="inspector-section-title" style="margin-top:8px">Il tuo assistente di regia</h3><p class="inspector-note">Seleziona una tavola per gestire sceneggiatura, regia e prompt. Nell'area Prompt trasformeremo i tuoi appunti in una scheda completa per ChatGPT.</p><div class="divider"></div><div class="hint-card"><strong>Come iniziare</strong><p>1. Importa una tavola generata con ChatGPT o crea una pagina vuota.<br><br>2. Scrivi la funzione narrativa e le battute.<br><br>3. Scegli una struttura di vignette e controlla i suggerimenti.<br><br>4. Riordina e scarica la sequenza in ZIP.</p></div></div>`;
+    inspectorEl.innerHTML = `<div class="empty-inspector"><div class="section-kicker">PANNELLO EDITORIALE</div><h3 class="inspector-section-title" style="margin-top:8px">Il tuo assistente di regia</h3><p class="inspector-note">Seleziona una tavola per gestire tutto da un'unica scheda: sceneggiatura, vignette, regia, linguaggio visivo e controlli grammaticali.</p><div class="divider"></div><div class="hint-card"><strong>Come iniziare</strong><p>1. Importa un'immagine o crea una pagina vuota.<br><br>2. Compila contenuto, struttura e scelte visive nella scheda unica.<br><br>3. Premi “Prepara tutta la pagina” per creare il briefing completo in ChatGPT.<br><br>4. Importa l'immagine generata nella stessa tavola.</p></div></div>`;
     return;
   }
-  document.querySelectorAll('.tab').forEach(tab=>tab.classList.toggle('active',tab.dataset.tab===state.activeTab));
-  if (state.activeTab === 'grammar') inspectorEl.innerHTML = renderGrammar(page);
-  else if (state.activeTab === 'layout') inspectorEl.innerHTML = renderLayout(page);
-  else if (state.activeTab === 'prompt') inspectorEl.innerHTML = renderPromptStudio(page);
-  else inspectorEl.innerHTML = renderPageInspector(page);
+  inspectorEl.innerHTML = renderFullPageStudio(page);
 }
 function render() {
   renderPageList();
@@ -822,15 +893,9 @@ window.addEventListener('appinstalled', () => {
 $('#backupButton').addEventListener('click',exportBackup);
 $('#restoreButton').addEventListener('click',()=>$('#backupImport').click());
 $('#backupImport').addEventListener('change',async event=>{if(event.target.files[0]) await importBackup(event.target.files[0]);event.target.value='';});
-$('#openChatGPT').addEventListener('click',openPromptInChatGPT);
 $('#moveUp').addEventListener('click',()=>{if(state.selectedId)movePage(state.selectedId,-1);});
 $('#moveDown').addEventListener('click',()=>{if(state.selectedId)movePage(state.selectedId,1);});
 $('#deletePage').addEventListener('click',deleteSelectedPage);
-
-document.querySelector('.inspector-tabs').addEventListener('click',event=>{
-  const tab=event.target.closest('[data-tab]'); if(!tab)return;
-  state.activeTab=tab.dataset.tab; renderInspector(); scheduleSave();
-});
 
 pageListEl.addEventListener('click',event=>{
   const item=event.target.closest('[data-page-id]'); if(!item)return;
@@ -854,23 +919,22 @@ inspectorEl.addEventListener('input',event=>{
   if(field==='panelCount') value=Number(value);
   const index=state.pages.findIndex(p=>p.id===page.id);
   const changes = { [field]: value };
-  if(field.startsWith('prompt') && field !== 'promptBrief') changes.promptBrief = '';
+  if(field !== 'promptBrief') changes.promptBrief = '';
   state.pages[index]={...page,...changes};
   if(field==='title'||field==='chapter'||field==='panelCount') renderPageList();
+  refreshInlineGuidance(state.pages[index],field);
   renderSequence(); renderCanvas(); scheduleSave();
 });
 inspectorEl.addEventListener('change',event=>{
   const field=event.target.dataset.field; if(field==='panelCount'){const page=selectedPage();updatePage(page.id,{panelCount:Number(event.target.value)});}
 });
 inspectorEl.addEventListener('click',event=>{
-  const tab=event.target.closest('[data-tab]');
-  if(tab){state.activeTab=tab.dataset.tab;renderInspector();return;}
   const action=event.target.closest('[data-action]')?.dataset.action;
-  if(action==='create-prompt'){const page=selectedPage();if(page){updatePage(page.id,{promptBrief:buildPromptBrief(page)});showToast('Briefing di regia preparato');}return;}
+  if(action==='prepare-page'){openPromptInChatGPT();return;}
   if(action==='copy-prompt'){copyCurrentPromptBrief();return;}
   if(action==='open-prompt-chatgpt'){openPromptInChatGPT();return;}
   const layout=event.target.closest('[data-layout]');
-  if(layout){const page=selectedPage();updatePage(page.id,{layout:layout.dataset.layout});return;}
+  if(layout){const page=selectedPage();updatePage(page.id,{layout:layout.dataset.layout,promptBrief:''});return;}
   if(event.target.id==='removeImage'){const page=selectedPage();updatePage(page.id,{imageData:null,imageName:'',imageType:'',width:0,height:0});showToast('Immagine rimossa');}
 });
 
