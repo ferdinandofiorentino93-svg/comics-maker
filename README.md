@@ -63,13 +63,23 @@ La repository sorgente rimane privata. Per installare una PWA serve però un'ori
 
 ## Scheda unica: preparazione completa della tavola
 
-Ogni tavola si gestisce da un'unica scheda. Nello stesso spazio trovi titolo e sceneggiatura, numero e struttura delle vignette, regia, inquadrature, composizione, continuità visiva e controllo di leggibilità dei dialoghi. Non ci sono più sezioni separate per Regia, Grammatica e Prompt.
+Ogni tavola si gestisce da un'unica scheda. Nello stesso spazio trovi titolo e sceneggiatura, numero e struttura delle vignette, regia, inquadrature, composizione, continuità visiva e controllo di leggibilità dei dialoghi.
 
-Le scelte tecniche sono accompagnate da spiegazioni in linguaggio semplice e da un esempio concreto. Per esempio, un **campo medio** mostra il personaggio e la sua azione lasciando visibile una parte dell'ambiente; un **primo piano** avvicina il lettore al volto per far leggere un'espressione. Anche le composizioni e i tipi di momento narrativo hanno una spiegazione contestuale.
+### Reference visive per la tavola
 
-Quando la scheda è pronta, premi **Prepara tutta la pagina**. Comic-Maker raccoglie in un unico briefing sceneggiatura, struttura, regia, controllo grammaticale e continuità con le tavole vicine, lo copia negli appunti e apre ChatGPT. Dopo aver generato l'immagine, scaricala e importala nella stessa scheda.
+Puoi caricare fino a 8 immagini per tavola (massimo 12 MB ciascuna) e assegnare a ognuna una categoria:
+- **Character design / personaggio**: volto, proporzioni, silhouette, abiti e colori da mantenere.
+- **Ambiente / location**: architettura, disposizione dello spazio, atmosfera, luci e arredi.
+- **Oggetto / prop**: forma e dettagli di un oggetto da riprodurre.
+- **Stile grafico / tecnica**: indicazioni sulla resa visiva, senza trasferire automaticamente personaggi o ambienti.
 
-La generazione AI non viene eseguita direttamente dalla pagina web: il passaggio a ChatGPT usa la sessione dell'utente e non richiede una chiave API OpenAI. Il briefing viene copiato negli appunti prima di aprire ChatGPT; se la copia automatica non è disponibile, il testo completo resta visibile nella scheda.
+Ogni immagine può avere un nome e istruzioni dedicate, ad esempio “Ferdi — vista frontale: mantieni volto, felpa e proporzioni; non copiare la posa”. Le immagini e le istruzioni vengono salvate insieme alla tavola, incluse nel backup JSON e nell'archivio ZIP.
+
+Quando premi **Prepara tutta la pagina**, il briefing elenca le reference una per una, indicando tipo, nome, file e istruzioni. Il briefing viene copiato e ChatGPT si apre, ma dovrai allegare manualmente nella chat le stesse immagini. Il prompt spiega a ChatGPT come distinguere il character design dalle reference degli ambienti, degli oggetti e dello stile.
+
+Le scelte tecniche sono accompagnate da spiegazioni in linguaggio semplice e da un esempio concreto. Per esempio, un **campo medio** mostra il personaggio e la sua azione lasciando visibile una parte dell'ambiente; un **primo piano** avvicina il lettore al volto per far leggere un'espressione.
+
+Il controllo grammaticale viene aggiornato mentre scrivi. Un unico pulsante raccoglie sceneggiatura, struttura, regia, reference, controlli grammaticali e continuità con le tavole vicine.
 
 ## Accesso personale
 
