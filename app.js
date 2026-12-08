@@ -878,7 +878,7 @@ async function publishChapter() {
     const fileNames = Object.keys(zip.files).filter(name => {
       const entry = zip.files[name];
       const base = name.split('/').pop();
-      return !entry.dir && base && !base.startsWith('.') && !name.includes('__MACOSX/') && /\.(jpe?g|png|webp|gif|pdf)$/i.test(base);
+      return !entry.dir && name.startsWith('tavole/') && base && !base.startsWith('.') && !name.includes('__MACOSX/') && /\.(jpe?g|png|webp|gif|pdf)$/i.test(base);
     }).sort((a,b) => a.localeCompare(b, undefined, {numeric:true,sensitivity:'base'}));
     if (!fileNames.length) throw new Error('Lo ZIP non contiene tavole in un formato pubblicabile.');
     const files = [];
