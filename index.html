@@ -5,6 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#101114" />
   <meta name="description" content="Comic-Maker — studio privato per creare e organizzare le tavole di Topoloni K.O." />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Comic-Maker" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <title>Comic-Maker | Topoloni K.O.</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -45,6 +52,7 @@
           <div><div class="eyebrow">STUDIO CREATIVO <span>/</span> SEQUENZA</div><h1>La tua storia, un pannello alla volta.</h1></div>
           <div class="toolbar-actions">
             <button class="button button-outline" id="openChatGPT">✦ Genera con ChatGPT</button>
+            <button class="button button-outline" id="installButton">⇩ Installa app</button>
             <button class="button button-primary" id="uploadToolbar">＋ Importa tavola</button>
           </div>
         </div>
@@ -89,6 +97,18 @@
         <div class="publish-status" id="publishStatus" role="status" aria-live="polite"></div>
         <div class="publish-result hidden" id="publishResult"><span>Capitolo inserito nella biblioteca.</span><a id="publishedChapterLink" href="https://ferdinandofiorentino93-svg.github.io/Topoloni-K.O./" target="_blank" rel="noopener noreferrer">Apri Topoloni K.O. ↗</a></div>
         <div class="publish-actions"><button class="button button-outline" id="publishCancel">Annulla</button><button class="button button-primary" id="publishConfirm">Crea ZIP e pubblica ↗</button></div>
+      </section>
+    </div>
+
+    <div class="modal-backdrop hidden" id="installModal" role="presentation">
+      <section class="publish-dialog install-dialog" role="dialog" aria-modal="true" aria-labelledby="installHeading">
+        <div class="publish-dialog-head">
+          <div><div class="section-kicker">COMIC-MAKER / APP PER IL TELEFONO</div><h2 id="installHeading">Installa Comic-Maker</h2><p>Apri lo studio dalla schermata Home, a schermo intero. Dopo il primo caricamento potrai continuare a lavorare anche senza connessione.</p></div>
+          <button class="icon-button" id="installClose" aria-label="Chiudi istruzioni installazione">×</button>
+        </div>
+        <div class="install-platform-note" id="installPlatformNote"></div>
+        <div class="hint-card"><strong>I tuoi dati restano sul dispositivo</strong><p>Le tavole e le note vengono conservate nel browser di questo telefono. Per trasferirle su un altro dispositivo usa prima Backup JSON e poi Ripristina.</p></div>
+        <div class="publish-actions"><button class="button button-outline" id="installDismiss">Chiudi</button><button class="button button-primary hidden" id="installPromptButton">Installa ora ↗</button></div>
       </section>
     </div>
 
