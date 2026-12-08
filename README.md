@@ -75,3 +75,6 @@ La generazione AI non viene eseguita direttamente dalla pagina web: il passaggio
 Comic-Maker usa Supabase Auth sul progetto Supabase già collegato. L'accesso è consentito esclusivamente all'account autorizzato configurato nel progetto e verificato tramite la tabella `public.comic_maker_access`, protetta da Row Level Security. Non è prevista registrazione libera. La password non è salvata nel codice e il client usa soltanto una chiave Supabase publishable, mai una service-role key.
 
 L'account autorizzato esiste già nel progetto Supabase NostraTopus: l'accesso a Comic-Maker riutilizza le stesse credenziali email/password di quell'account. Il codice dell'app e la chiave publishable sono pubblici; i permessi effettivi vengono verificati dal database.
+
+
+Per revocare l'accesso in futuro, imposta `enabled = false` per l'utente nella tabella `public.comic_maker_access`. Non inserire mai password o chiavi segrete nel repository.
