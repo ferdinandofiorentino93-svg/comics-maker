@@ -1,10 +1,10 @@
-const CACHE_NAME = "comic-maker-shell-v8";
+const CACHE_NAME = "comic-maker-shell-v9";
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./styles.css?v=20261208-v8",
-  "./app.js?v=20261208-v8",
-  "./auth.js?v=20261208-v8",
+  "./styles.css?v=20261208-v9",
+  "./app.js?v=20261208-v9",
+  "./auth.js?v=20261208-v9",
   "./manifest.webmanifest",
   "./offline.html",
   "./icons/icon-192.png",
