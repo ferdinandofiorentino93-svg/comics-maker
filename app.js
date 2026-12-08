@@ -557,7 +557,7 @@ function renderFullPageStudio(page) {
   const position = String(index+1).padStart(2,'0') + " / " + String(state.pages.length).padStart(2,'0');
   const references = (page.references || []).filter(reference => reference.imageData);
   const scriptOpen = page.script || page.notes || page.chapter ? " open" : "";
-  const visualOpen = page.promptEmotion || page.promptContinuity || page.promptStyle ||
+  const visualOpen = (page.layout && page.layout !== "cinematic") || page.promptEmotion || page.promptContinuity || page.promptStyle ||
     (page.promptBeat && page.promptBeat !== "action") ||
     (page.promptShot && page.promptShot !== "Campo medio") ||
     (page.promptComposition && page.promptComposition !== "Diagonale dinamica") ? " open" : "";
