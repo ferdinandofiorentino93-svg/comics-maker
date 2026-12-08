@@ -1,0 +1,47 @@
+# Comic-Maker — Topoloni K.O.
+
+Workspace personale per importare tavole, ordinarle in sequenza, annotare sceneggiatura e dialoghi, ricevere suggerimenti editoriali di base ed esportare un archivio ZIP.
+
+## Avvio in locale
+
+Apri un terminale nella cartella del progetto ed esegui:
+
+```bash
+python -m http.server 8000
+```
+
+Poi visita `http://localhost:8000` nel browser.
+
+In alternativa puoi usare qualsiasi server statico locale. È preferibile non aprire `index.html` direttamente con `file://`, perché alcuni browser limitano IndexedDB.
+
+## Funzioni incluse
+
+- Importazione di una o più immagini (incluse tavole generate con ChatGPT).
+- Pagine vuote per preparare la sceneggiatura prima dell'illustrazione.
+- Riordino con trascinamento oppure con i pulsanti su/giù.
+- Titolo, capitolo, funzione narrativa, sceneggiatura e numero di vignette per pagina.
+- Schemi di composizione: cinematografica, classica, azione e splash page.
+- Revisione euristica locale di dialoghi, punteggiatura, ripetizioni, densità dei balloon e ritmo.
+- Salvataggio automatico nel browser tramite IndexedDB.
+- Backup JSON e archivio ZIP con immagini numerate, `sequenza.json`, `sceneggiatura.md` e `LEGGIMI.txt`.
+- Pubblicazione diretta nella biblioteca pubblica di Topoloni K.O.: Comic-Maker prepara lo ZIP, lo verifica e trasferisce le pagine e i metadati nella repository `ferdinandofiorentino93-svg/Topoloni-K.O.`.
+
+## Privacy e limiti
+
+Questa versione è un workspace locale: il progetto e le immagini restano nel browser del dispositivo e non vengono caricati su un server durante il normale lavoro. Il repository GitHub `comics-maker` è privato. Non pubblicare questa app su un hosting pubblico senza aggiungere autenticazione e protezione degli asset.
+
+La pubblicazione su Topoloni K.O. è un'azione esplicita, attivata dal pulsante **Pubblica capitolo**. Richiede un GitHub Fine-grained Personal Access Token limitato al solo repository `Topoloni-K.O.` con **Contents: Read and write**. Il token è tenuto soltanto in memoria durante l'operazione, non viene incluso nel backup, nell'archivio ZIP o nel salvataggio IndexedDB e viene cancellato dal campo al termine o alla chiusura della finestra. Non inserirlo in dispositivi condivisi o non fidati.
+
+La funzione genera uno ZIP della sequenza corrente, estrae le tavole supportate (JPG, JPEG, PNG, WEBP, GIF), rispetta i limiti della biblioteca (80 MB complessivi, 20 MB per tavola), carica i file in `chapters/<slug>/`, crea `chapter.json` e aggiorna `chapters/index.json`. Le pagine senza immagine e i formati non supportati non vengono pubblicati. Il sito pubblico si aggiorna tramite il workflow GitHub Pages già presente nella repository di destinazione. L'upload diretto richiede una connessione internet e un browser in grado di raggiungere `api.github.com`.
+
+Il pulsante “Genera con ChatGPT” apre ChatGPT in una nuova scheda. L'app non può utilizzare direttamente l'abbonamento ChatGPT o il suo generatore immagini come se fosse una API integrata. Il flusso previsto è: genera la tavola in ChatGPT, scarica l'immagine e importala in Comic-Maker. Un'integrazione automatica con le API OpenAI richiederebbe una chiave API separata e un backend che la custodisca; la fatturazione API è distinta dall'abbonamento ChatGPT.
+
+I suggerimenti grammaticali di questa prima versione sono controlli euristici, non un correttore professionale né un modello linguistico. Le indicazioni di regia sono linee guida editoriali da adattare allo stile di Topoloni K.O.
+
+## Prossimi sviluppi consigliati
+
+1. Editor visuale per spostare e ridimensionare vignette, balloon e didascalie direttamente sulla tavola.
+2. Libreria personaggi con schede, palette, riferimenti visivi e prompt ricorrenti.
+3. Generatore di storyboard e prompt per tavola a partire dalla sceneggiatura.
+4. Revisione linguistica AI tramite backend protetto e chiave API personale.
+5. Autenticazione e archivio cloud privato per lavorare su più dispositivi.
