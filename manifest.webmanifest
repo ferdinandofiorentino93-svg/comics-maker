@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "Comic-Maker — Topoloni K.O.",
+  "short_name": "Comic-Maker",
+  "description": "Studio personale per creare, organizzare e pubblicare le tavole di Topoloni K.O.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#101114",
+  "theme_color": "#101114",
+  "categories": ["productivity", "art", "utilities"],
+  "icons": [
+    { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "./icons/apple-touch-icon.png", "sizes": "180x180", "type": "image/png", "purpose": "any" }
+  ]
+}
