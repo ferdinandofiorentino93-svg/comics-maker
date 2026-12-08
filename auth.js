@@ -1,3 +1,6 @@
+(function initComicMakerAuth() {
+"use strict";
+
 const SUPABASE_URL = "https://fwnayovvcdqrxtlkpevf.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_f6C3gJADK09aDHR5kauSsQ_AYGTKHLY";
 const ALLOWED_EMAIL = "ferdinandofiorentino93@gmail.com";
@@ -182,3 +185,4 @@ supabaseClient.auth.onAuthStateChange((event) => {
 })();
 
 }
+})();
