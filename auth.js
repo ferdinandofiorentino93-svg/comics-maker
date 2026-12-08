@@ -6,7 +6,7 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_f6C3gJADK09aDHR5kauSsQ_AYGTKHLY
 const ALLOWED_EMAIL = "ferdinandofiorentino93@gmail.com";
 const supabaseClient = window.supabase?.createClient
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-      auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: true }
+      auth: { autoRefreshToken: true, persistSession: false, detectSessionInUrl: true }
     })
   : null;
 
