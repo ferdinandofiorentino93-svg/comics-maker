@@ -77,3 +77,28 @@
   .prompt-actions{flex-direction:column}
   .prompt-actions .button{width:100%}
 }
+
+
+/* Accesso personale Comic-Maker */
+[hidden]{display:none!important}
+.auth-gate{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:22px;background:radial-gradient(ellipse at 50% 5%,#30271b 0%,#17181c 42%,#0d0e11 100%);overflow-y:auto}
+.auth-card{width:min(100%,430px);padding:30px;border:1px solid #474039;border-radius:16px;background:linear-gradient(155deg,#202127,#15171c 70%);box-shadow:0 24px 90px #0009}
+.auth-brand{display:flex;align-items:center;gap:12px}
+.auth-divider{height:1px;background:linear-gradient(90deg,#9a7640,transparent);margin:24px 0}
+.auth-card h1{font:600 26px var(--display);letter-spacing:-.4px;margin:9px 0}
+.auth-intro{font-size:12px;line-height:1.6;color:#aab0bb;margin:0 0 22px}
+.auth-label{display:block;font:9px var(--mono);letter-spacing:1px;color:#c1a06a;margin:15px 0 7px}
+.auth-input{display:block;width:100%;border:1px solid #3c424e;border-radius:8px;background:#111318;color:#f1f0eb;padding:12px 13px;font-size:13px;outline:none}
+.auth-input:focus{border-color:#c49a53;box-shadow:0 0 0 3px #c49a5320}
+.auth-input[readonly]{color:#aeb4bf;background:#191c22}
+.auth-submit{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:20px;padding:13px 15px;border:1px solid #d6ad66;border-radius:8px;background:#d6ad66;color:#181715;font-weight:700;font-size:12px;cursor:pointer}
+.auth-submit:disabled{opacity:.55;cursor:wait}
+.auth-link{display:block;margin:14px auto 0;border:0;background:transparent;color:#d4b77f;font-size:11px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.auth-footnote{font-size:10px;line-height:1.5;color:#818894;text-align:center;margin:20px 0 0}
+.auth-status{min-height:18px;margin:17px 0 0;padding:9px 10px;border-radius:7px;background:#1a1d23;color:#9da5b2;font-size:10px;line-height:1.5;text-align:center}
+.auth-status.error{background:#30201f;color:#f0a49b}
+.auth-status.success{background:#1d2b24;color:#a2d4b4}
+.auth-security-note{display:flex;align-items:center;justify-content:center;margin-top:18px;color:#717987;font:8px var(--mono);letter-spacing:1px}
+.auth-security-note .live-dot{width:6px;height:6px;margin-right:8px}
+.auth-user-label{font:9px var(--mono);color:#a9b0ba;max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:600px){.auth-card{padding:24px 20px}.auth-user-label{display:none}}
