@@ -61,14 +61,15 @@ Comic-Maker include un web app manifest, icone Android/iOS, un Service Worker e 
 La repository sorgente rimane privata. Per installare una PWA serve però un'origine HTTPS raggiungibile dal telefono. GitHub Pages è disponibile per repository private solo con piani GitHub Pro/Team/Enterprise, ma il sito Pages è pubblico anche quando la repository sorgente è privata (la visibilità privata del sito è riservata a GitHub Enterprise Cloud). Non attivare il deploy pubblico senza prima decidere se l'accesso pubblico al programma è accettabile; in alternativa serve un hosting con accesso protetto.
 
 
-## Flusso di regia e generazione delle immagini
+## Scheda unica: preparazione completa della tavola
 
-Ogni tavola ha una scheda dedicata nell'area **Prompt**. Scrivi un appunto anche grezzo, scegli funzione narrativa, inquadratura e composizione, aggiungi atmosfera, continuità e riferimenti visivi. Comic-Maker prepara un briefing che include anche sceneggiatura, grammatica del fumetto, layout della pagina e contesto delle tavole precedente e successiva.
+Ogni tavola si gestisce da un'unica scheda. Nello stesso spazio trovi titolo e sceneggiatura, numero e struttura delle vignette, regia, inquadrature, composizione, continuità visiva e controllo di leggibilità dei dialoghi. Non ci sono più sezioni separate per Regia, Grammatica e Prompt.
 
-Usa **Copia e apri ChatGPT** per trasferire il briefing nella conversazione: ChatGPT può valutarlo, proporre correzioni di regia e restituire il prompt visivo definitivo. Dopo aver generato l'immagine, scaricala e importala nella stessa scheda. Riordina poi le tavole nella sequenza di lettura. I briefing vengono salvati localmente ed esportati insieme alla sceneggiatura e ai metadati.
+Le scelte tecniche sono accompagnate da spiegazioni in linguaggio semplice e da un esempio concreto. Per esempio, un **campo medio** mostra il personaggio e la sua azione lasciando visibile una parte dell'ambiente; un **primo piano** avvicina il lettore al volto per far leggere un'espressione. Anche le composizioni e i tipi di momento narrativo hanno una spiegazione contestuale.
 
-La generazione AI non viene eseguita direttamente dalla pagina web: il passaggio a ChatGPT usa la sessione dell'utente e non richiede una chiave API OpenAI. Il briefing viene copiato negli appunti prima di aprire ChatGPT; basta incollarlo nella chat.
+Quando la scheda è pronta, premi **Prepara tutta la pagina**. Comic-Maker raccoglie in un unico briefing sceneggiatura, struttura, regia, controllo grammaticale e continuità con le tavole vicine, lo copia negli appunti e apre ChatGPT. Dopo aver generato l'immagine, scaricala e importala nella stessa scheda.
 
+La generazione AI non viene eseguita direttamente dalla pagina web: il passaggio a ChatGPT usa la sessione dell'utente e non richiede una chiave API OpenAI. Il briefing viene copiato negli appunti prima di aprire ChatGPT; se la copia automatica non è disponibile, il testo completo resta visibile nella scheda.
 
 ## Accesso personale
 
