@@ -19,6 +19,7 @@ let draggedId = null;
 let saveTimer = null;
 let toastTimer = null;
 let publishBusy = false;
+let deferredInstallPrompt = null;
 
 const $ = (selector) => document.querySelector(selector);
 const pageListEl = $('#pageList');
@@ -74,6 +75,70 @@ function showToast(message) {
   el.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+}
+
+function isAppInstalled() {
+  return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+}
+function updateInstallButton() {
+  const button = $('#installButton');
+  if (!button) return;
+  if (isAppInstalled()) {
+    button.textContent = '✓ App installata';
+    button.disabled = true;
+    button.title = 'Comic-Maker è già installata su questo dispositivo';
+  } else {
+    button.textContent = '⇩ Installa app';
+    button.disabled = false;
+    button.title = deferredInstallPrompt ? 'Installa Comic-Maker' : 'Mostra come installare Comic-Maker sul telefono';
+  }
+}
+function installInstructionsMarkup() {
+  const ua = navigator.userAgent || '';
+  const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/i.test(ua);
+  if (isIOS) {
+    return `<div class="install-step"><span>01</span><div><strong>Apri in Safari</strong><p>Se stai visualizzando questa pagina in un browser incorporato, aprila prima in Safari.</p></div></div>
+      <div class="install-step"><span>02</span><div><strong>Tocca Condividi</strong><p>Usa il pulsante Condividi nella barra del browser.</p></div></div>
+      <div class="install-step"><span>03</span><div><strong>Aggiungi alla schermata Home</strong><p>Scegli “Aggiungi alla schermata Home” e conferma. Quando disponibile, mantieni attiva l'opzione per aprire come app web.</p></div></div>`;
+  }
+  if (isAndroid) {
+    return `<div class="install-step"><span>01</span><div><strong>Apri il menu del browser</strong><p>In Chrome tocca ⋮ in alto a destra; in Samsung Internet apri il menu ☰.</p></div></div>
+      <div class="install-step"><span>02</span><div><strong>Scegli Installa app</strong><p>In alternativa usa “Aggiungi a schermata Home”. Il nome può variare in base al browser.</p></div></div>
+      <div class="install-step"><span>03</span><div><strong>Conferma</strong><p>L'icona Comic-Maker apparirà tra le app del telefono.</p></div></div>`;
+  }
+  return `<div class="install-step"><span>01</span><div><strong>Apri il menu del browser</strong><p>Cerca “Installa app”, “Installa questo sito come app” o “Aggiungi alla schermata Home”.</p></div></div>
+    <div class="install-step"><span>02</span><div><strong>Conferma l'installazione</strong><p>Comic-Maker si aprirà in una finestra dedicata.</p></div></div>`;
+}
+function openInstallDialog() {
+  $('#installPlatformNote').innerHTML = installInstructionsMarkup();
+  $('#installPromptButton').classList.toggle('hidden', !deferredInstallPrompt);
+  $('#installModal').classList.remove('hidden');
+}
+async function requestInstall() {
+  if (isAppInstalled()) {
+    showToast('Comic-Maker è già installata su questo dispositivo');
+    return;
+  }
+  if (deferredInstallPrompt) {
+    const promptEvent = deferredInstallPrompt;
+    deferredInstallPrompt = null;
+    try {
+      await promptEvent.prompt();
+      const choice = await promptEvent.userChoice;
+      if (choice && choice.outcome === 'accepted') {
+        $('#installModal').classList.add('hidden');
+        showToast('Installazione avviata');
+      } else {
+        openInstallDialog();
+      }
+    } catch (error) {
+      openInstallDialog();
+    }
+    updateInstallButton();
+    return;
+  }
+  openInstallDialog();
 }
 function uid() { return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`; }
 function selectedPage() { return state.pages.find(page => page.id === state.selectedId) || null; }
@@ -562,6 +627,22 @@ $('#publishTitle').addEventListener('input',updatePublishReady);
 $('#publishToken').addEventListener('input',updatePublishReady);
 $('#publishModal').addEventListener('click',event=>{if(event.target.id==='publishModal')closePublishDialog();});
 window.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('#publishModal').classList.contains('hidden'))closePublishDialog();});
+$('#installButton').addEventListener('click', requestInstall);
+$('#installClose').addEventListener('click', () => $('#installModal').classList.add('hidden'));
+$('#installDismiss').addEventListener('click', () => $('#installModal').classList.add('hidden'));
+$('#installPromptButton').addEventListener('click', requestInstall);
+$('#installModal').addEventListener('click', event => { if (event.target.id === 'installModal') $('#installModal').classList.add('hidden'); });
+window.addEventListener('beforeinstallprompt', event => {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+  updateInstallButton();
+});
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  updateInstallButton();
+  showToast('Comic-Maker installata sul dispositivo');
+});
+
 $('#backupButton').addEventListener('click',exportBackup);
 $('#restoreButton').addEventListener('click',()=>$('#backupImport').click());
 $('#backupImport').addEventListener('change',async event=>{if(event.target.files[0]) await importBackup(event.target.files[0]);event.target.value='';});
@@ -623,3 +704,18 @@ canvasStage.addEventListener('drop',async event=>{if(![...event.dataTransfer.typ
   render();
   if(!('indexedDB' in window)) $('#saveStatus').textContent='IndexedDB non disponibile: usa Backup progetto';
 })();
+
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js', {scope:'./'})
+      .then(registration => {
+        if (registration.waiting) registration.waiting.postMessage({type:'SKIP_WAITING'});
+        console.info('Comic-Maker offline mode ready', registration.scope);
+      })
+      .catch(error => console.warn('Service Worker non registrato:', error));
+  });
+}
+window.addEventListener('online', () => showToast('Connessione ripristinata'));
+window.addEventListener('offline', () => showToast('Sei offline: puoi continuare a modificare il progetto'));
+updateInstallButton();
+
