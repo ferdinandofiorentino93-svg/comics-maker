@@ -27,6 +27,17 @@ Su Samsung Internet, apri il menu e scegli l'opzione per aggiungere la pagina al
 - Non includere mai il token GitHub nei backup, negli ZIP o nelle immagini.
 - Il Service Worker memorizza i file dell'app per riaprire lo studio senza connessione dopo il primo caricamento.
 
-## Requisiti di pubblicazione
+## Attivare il deploy pubblico con repository privata
 
-La PWA deve essere servita tramite HTTPS (oppure localhost durante lo sviluppo) per poter essere installata e usare il Service Worker. La repository Comic-Maker resta privata. Non pubblicare il suo codice tramite GitHub Pages senza aver prima deciso la visibilità: i siti GitHub Pages sono pubblici anche quando la repository sorgente è privata, salvo le opzioni private disponibili in GitHub Enterprise Cloud.
+La repository sorgente può restare privata, ma il sito GitHub Pages sarà raggiungibile pubblicamente da chiunque conosca o trovi l'indirizzo. GitHub permette Pages da repository private solo con piani GitHub Pro, Team o Enterprise; con GitHub Free il repository sorgente deve essere pubblico.
+
+Per completare la prima attivazione, un amministratore deve:
+1. Aprire [Settings → Pages del repository Comic-Maker](https://github.com/ferdinandofiorentino93-svg/comics-maker/settings/pages).
+2. In **Build and deployment**, impostare **Source** su **GitHub Actions**.
+3. Salvare la scelta.
+
+Dopo questa impostazione, il workflow `.github/workflows/pages.yml` pubblica automaticamente la PWA a ogni aggiornamento su `main`. Il workflow non tenta di abilitare Pages via `GITHUB_TOKEN`, perché il token standard di Actions non può creare il sito Pages per la prima volta.
+
+URL previsto del sito: https://ferdinandofiorentino93-svg.github.io/comics-maker/
+
+La PWA deve essere servita tramite HTTPS (oppure localhost durante lo sviluppo) per poter essere installata e usare il Service Worker. I file e il codice client necessari al funzionamento del sito saranno pubblici via web, ma la repository GitHub rimarrà privata. Le tavole e le note del progetto restano nel browser locale e non vengono pubblicate automaticamente.
