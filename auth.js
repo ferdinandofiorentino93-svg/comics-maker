@@ -29,6 +29,8 @@ function showLogin() {
   setStatus("Accedi con il tuo account personale.");
 }
 function showRecovery() {
+  gate.hidden = false;
+  appShell.hidden = true;
   loginPanel.hidden = true;
   recoveryPanel.hidden = false;
   setStatus("Inserisci e conferma la nuova password.");
@@ -149,15 +151,26 @@ supabase.auth.onAuthStateChange((event) => {
 
 (async function initAuth() {
   lockApp("Verifica dell'accesso in corso…");
+  const params = new URLSearchParams(window.location.hash.slice(1));
+  const isRecovery = params.get("type") === "recovery";
   try {
     const { data, error } = await supabase.auth.getSession();
     if (error) throw error;
-    if (data.session?.user) await verifyAuthorizedUser(data.session.user);
-    else lockApp("Accedi con il tuo account personale.");
-    const params = new URLSearchParams(window.location.hash.slice(1));
-    if (params.get("type") === "recovery") showRecovery();
+    if (isRecovery && data.session?.user) {
+      showRecovery();
+    } else if (data.session?.user) {
+      await verifyAuthorizedUser(data.session.user);
+    } else {
+      lockApp("Accedi con il tuo account personale.");
+      if (isRecovery) setStatus("Il link di recupero non è valido o è scaduto. Richiedine uno nuovo.", "error");
+    }
   } catch (error) {
     console.error("Avvio autenticazione Comic-Maker:", error);
-    lockApp("Impossibile verificare la sessione. Controlla la connessione e ricarica la pagina.");
+    if (isRecovery) {
+      showRecovery();
+      setStatus("Non è stato possibile verificare il link. Richiedine uno nuovo.", "error");
+    } else {
+      lockApp("Impossibile verificare la sessione. Controlla la connessione e ricarica la pagina.");
+    }
   }
 })();
