@@ -45,3 +45,17 @@ I suggerimenti grammaticali di questa prima versione sono controlli euristici, n
 3. Generatore di storyboard e prompt per tavola a partire dalla sceneggiatura.
 4. Revisione linguistica AI tramite backend protetto e chiave API personale.
 5. Autenticazione e archivio cloud privato per lavorare su più dispositivi.
+
+
+## Installazione su smartphone (PWA)
+
+Comic-Maker include un web app manifest, icone Android/iOS, un Service Worker e una modalità offline per l'app shell. Una volta servita da un indirizzo HTTPS, può essere aggiunta alla schermata Home e aperta a schermo intero.
+
+- Android: apri il sito con Chrome o Samsung Internet e scegli **Installa app** o **Aggiungi a schermata Home**.
+- iPhone/iPad: apri il sito in Safari, tocca **Condividi** e scegli **Aggiungi alla schermata Home**.
+- Dopo il primo caricamento, lo studio e le risorse principali restano nella cache del browser. Modificare, riordinare e creare lo ZIP funziona offline; pubblicare un capitolo richiede internet.
+- I dati restano locali al dispositivo. Usa Backup JSON e Ripristina per trasferire un progetto su un altro telefono.
+
+### Importante: hosting e privacy
+
+La repository sorgente rimane privata. Per installare una PWA serve però un'origine HTTPS raggiungibile dal telefono. GitHub Pages è disponibile per repository private solo con piani GitHub Pro/Team/Enterprise, ma il sito Pages è pubblico anche quando la repository sorgente è privata (la visibilità privata del sito è riservata a GitHub Enterprise Cloud). Non attivare il deploy pubblico senza prima decidere se l'accesso pubblico al programma è accettabile; in alternativa serve un hosting con accesso protetto.
