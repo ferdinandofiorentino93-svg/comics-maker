@@ -557,13 +557,9 @@ function renderFullPageStudio(page) {
   const index = state.pages.indexOf(page);
   const position = String(index+1).padStart(2,'0') + " / " + String(state.pages.length).padStart(2,'0');
   const references = (page.references || []).filter(reference => reference.imageData);
-  const compositionOpen = (page.layout && page.layout !== "cinematic") || page.panelCount !== 3 ||
-    page.promptEmotion || page.promptContinuity || page.promptStyle ||
-    (page.promptBeat && page.promptBeat !== "action") ||
-    (page.promptShot && page.promptShot !== "Campo medio") ||
-    (page.promptComposition && page.promptComposition !== "Diagonale dinamica") ? " open" : "";
-  const scriptOpen = page.script || page.promptIdea || page.notes || page.title ? " open" : "";
-  const reviewOpen = page.promptBrief ? " open" : "";
+  const compositionOpen = "";
+  const scriptOpen = "";
+  const reviewOpen = "";
   const output = page.promptBrief
     ? "<div class='field'><label for='promptBriefOutput'>BRIEFING PRONTO</label><textarea id='promptBriefOutput' class='prompt-brief-output' readonly>" + escapeHTML(page.promptBrief) + "</textarea><small>Il testo è già stato copiato. Puoi copiarlo di nuovo da qui se serve.</small></div>"
     : "<div class='prompt-empty'>Dopo la preparazione, il briefing completo sarà disponibile qui anche se ChatGPT non si apre automaticamente.</div>";
