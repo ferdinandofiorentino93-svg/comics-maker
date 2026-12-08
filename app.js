@@ -1,0 +1,625 @@
+const DB_NAME = 'comic-maker-db';
+const DB_VERSION = 1;
+const STORE_NAME = 'workspace';
+const STORAGE_KEY = 'topoloni-ko-project';
+const PUBLISH_TARGET = { owner: 'ferdinandofiorentino93-svg', repo: 'Topoloni-K.O.', branch: 'main', manifest: 'chapters/index.json' };
+const GITHUB_API = `https://api.github.com/repos/${PUBLISH_TARGET.owner}/${PUBLISH_TARGET.repo}`;
+const MAX_ARCHIVE_BYTES = 80 * 1024 * 1024;
+const MAX_PAGE_BYTES = 20 * 1024 * 1024;
+
+const defaultState = () => ({
+  title: 'Topoloni K.O.',
+  chapter: 'Capitolo 1',
+  pages: [],
+  selectedId: null,
+  activeTab: 'page'
+});
+let state = defaultState();
+let draggedId = null;
+let saveTimer = null;
+let toastTimer = null;
+let publishBusy = false;
+
+const $ = (selector) => document.querySelector(selector);
+const pageListEl = $('#pageList');
+const inspectorEl = $('#inspectorContent');
+
+function openDatabase() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME);
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+async function readSavedProject() {
+  try {
+    const db = await openDatabase();
+    return await new Promise((resolve, reject) => {
+      const req = db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).get(STORAGE_KEY);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+    });
+  } catch (error) {
+    console.warn('IndexedDB non disponibile:', error);
+    return null;
+  }
+}
+async function persistProject() {
+  try {
+    const db = await openDatabase();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).put(state, STORAGE_KEY);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    $('#saveStatus').textContent = 'Salvato in questo browser';
+  } catch (error) {
+    $('#saveStatus').textContent = 'Salvataggio non riuscito — esporta un backup';
+    console.error(error);
+  }
+}
+function scheduleSave() {
+  $('#saveStatus').textContent = 'Salvataggio…';
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(persistProject, 250);
+}
+function showToast(message) {
+  const el = $('#toast');
+  el.textContent = message;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+}
+function uid() { return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`; }
+function selectedPage() { return state.pages.find(page => page.id === state.selectedId) || null; }
+function pageLabel(page, index) { return page.title?.trim() || `Tavola ${String(index + 1).padStart(2, '0')}`; }
+function escapeHTML(value = '') { return String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char])); }
+function fileToDataURL(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+function imageDimensions(dataUrl) {
+  return new Promise(resolve => {
+    const image = new Image();
+    image.onload = () => resolve({ width: image.naturalWidth, height: image.naturalHeight });
+    image.onerror = () => resolve({ width: 0, height: 0 });
+    image.src = dataUrl;
+  });
+}
+
+function createPage(data = {}) {
+  const page = {
+    id: uid(),
+    title: '',
+    chapter: state.chapter,
+    imageData: null,
+    imageName: '',
+    imageType: '',
+    width: 0,
+    height: 0,
+    layout: 'cinematic',
+    panelCount: 3,
+    script: '',
+    notes: '',
+    ...data
+  };
+  state.pages.push(page);
+  state.selectedId = page.id;
+  state.activeTab = 'page';
+  render();
+  scheduleSave();
+  return page;
+}
+async function importImages(fileList) {
+  const files = [...fileList].filter(file => file.type.startsWith('image/'));
+  if (!files.length) return;
+  for (const file of files) {
+    const imageData = await fileToDataURL(file);
+    const dims = await imageDimensions(imageData);
+    createPage({ imageData, imageName: file.name, imageType: file.type || 'image/png', width: dims.width, height: dims.height, title: file.name.replace(/\.[^.]+$/, '') });
+  }
+  showToast(`${files.length} tavol${files.length === 1 ? 'a importata' : 'e importate'}`);
+}
+function updatePage(id, changes) {
+  const index = state.pages.findIndex(page => page.id === id);
+  if (index < 0) return;
+  state.pages[index] = { ...state.pages[index], ...changes };
+  render();
+  scheduleSave();
+}
+function movePage(id, offset) {
+  const index = state.pages.findIndex(page => page.id === id);
+  const target = index + offset;
+  if (index < 0 || target < 0 || target >= state.pages.length) return;
+  const [page] = state.pages.splice(index, 1);
+  state.pages.splice(target, 0, page);
+  state.selectedId = id;
+  render();
+  scheduleSave();
+}
+function deleteSelectedPage() {
+  const page = selectedPage();
+  if (!page) return;
+  if (!confirm(`Eliminare "${pageLabel(page, state.pages.indexOf(page))}" dalla sequenza?`)) return;
+  const index = state.pages.indexOf(page);
+  state.pages.splice(index, 1);
+  state.selectedId = state.pages[Math.min(index, state.pages.length - 1)]?.id || null;
+  render();
+  scheduleSave();
+  showToast('Tavola eliminata');
+}
+
+function renderPageList() {
+  $('#pageCount').textContent = `${state.pages.length} PAG.`;
+  pageListEl.innerHTML = state.pages.map((page, index) => `
+    <button class="page-item ${page.id === state.selectedId ? 'active' : ''}" data-page-id="${page.id}" draggable="true" aria-label="Seleziona ${escapeHTML(pageLabel(page,index))}">
+      <span class="page-thumb">${page.imageData ? `<img src="${page.imageData}" alt="" />` : String(index + 1).padStart(2,'0')}</span>
+      <span class="page-item-copy"><strong>${escapeHTML(pageLabel(page,index))}</strong><small>${page.imageData ? 'TAVOLA ILLUSTRATA' : 'BOZZA'} · ${page.panelCount} VIGN.</small></span>
+      <span class="drag-grip">⠿</span>
+    </button>`).join('');
+}
+function renderCanvas() {
+  const page = selectedPage();
+  const empty = !page;
+  $('#emptyState').classList.toggle('hidden', !empty);
+  $('#canvasImage').classList.add('hidden');
+  $('#pagePlaceholder').classList.add('hidden');
+  $('#moveUp').disabled = empty || state.pages.indexOf(page) === 0;
+  $('#moveDown').disabled = empty || state.pages.indexOf(page) === state.pages.length - 1;
+  $('#deletePage').disabled = empty;
+  ['moveUp','moveDown','deletePage'].forEach(id => { const el = $(`#${id}`); el.style.opacity = el.disabled ? '.35' : '1'; el.style.cursor = el.disabled ? 'not-allowed' : 'pointer'; });
+  if (!page) {
+    $('#canvasTitle').textContent = 'Nessuna tavola selezionata';
+    $('#canvasMeta').textContent = '—';
+    return;
+  }
+  const index = state.pages.indexOf(page);
+  $('#canvasTitle').textContent = pageLabel(page,index);
+  $('#canvasMeta').textContent = `PAGINA ${String(index + 1).padStart(2,'0')} / ${String(state.pages.length).padStart(2,'0')}  ·  ${page.width && page.height ? `${page.width} × ${page.height} PX` : `${page.panelCount} VIGNETTE`}`;
+  if (page.imageData) {
+    $('#canvasImage').src = page.imageData;
+    $('#canvasImage').classList.remove('hidden');
+  } else {
+    $('#pagePlaceholder').classList.remove('hidden');
+    const layouts = layoutPatterns[page.layout] || layoutPatterns.cinematic;
+    $('#placeholderPanels').style.gridTemplateColumns = layouts.columns;
+    $('#placeholderPanels').style.gridTemplateRows = layouts.rows;
+    $('#placeholderPanels').innerHTML = layouts.cells.map((cell, i) => `<div class="placeholder-panel" style="grid-column:${cell[0]};grid-row:${cell[1]}">VIGNETTA ${i+1}</div>`).join('');
+  }
+}
+function renderSequence() {
+  const strip = $('#sequenceStrip');
+  if (!state.pages.length) { strip.innerHTML = '<div class="strip-empty">Aggiungi le tavole per visualizzare qui la sequenza.</div>'; return; }
+  strip.innerHTML = state.pages.map((page,index) => `<button class="strip-card ${page.id === state.selectedId ? 'active' : ''}" data-page-id="${page.id}"><span class="strip-preview">${page.imageData ? `<img src="${page.imageData}" alt="" />` : String(index+1).padStart(2,'0')}</span><small>${String(index+1).padStart(2,'0')} · ${escapeHTML(pageLabel(page,index))}</small></button>`).join('');
+}
+
+const layoutPatterns = {
+  cinematic: { name:'Cinematografica', description:'Poche vignette e forte enfasi sulle inquadrature.', columns:'1fr 1fr', rows:'1fr 1fr 1fr', cells:[[1,1],[2,1],[1,2],[2,2],[1,3],[2,3]] },
+  classic: { name:'Classica', description:'Griglia regolare, lettura chiara e ritmo stabile.', columns:'1fr 1fr', rows:'1fr 1fr', cells:[[1,1],[2,1],[1,2],[2,2]] },
+  action: { name:'Azione', description:'Tagli asimmetrici e una vignetta dominante.', columns:'1fr 1fr', rows:'1fr 1fr 1fr', cells:[[1,1],[2,1],[1,2],[1,3],[2,2]], },
+  splash: { name:'Splash page', description:'Una grande immagine d’impatto, ideale per una rivelazione.', columns:'1fr', rows:'1fr', cells:[[1,1]] }
+};
+function makeLayoutMini(layout) {
+  const p = layoutPatterns[layout];
+  const n = layout === 'splash' ? 1 : layout === 'classic' ? 4 : layout === 'action' ? 5 : 6;
+  return `<span class="layout-mini"><span class="panel-visual" style="grid-template-columns:${p.columns};grid-template-rows:${p.rows}">${p.cells.slice(0,n).map(cell=>`<i class="mini-cell" style="grid-column:${cell[0]};grid-row:${cell[1]}"></i>`).join('')}</span></span>`;
+}
+function renderPageInspector(page) {
+  const index = state.pages.indexOf(page);
+  return `
+    <div class="field"><label for="pageTitle">TITOLO / RIFERIMENTO</label><input id="pageTitle" data-field="title" value="${escapeHTML(page.title)}" placeholder="Es. L'inizio dello scontro" /></div>
+    <div class="field"><label for="chapterName">CAPITOLO</label><input id="chapterName" data-field="chapter" value="${escapeHTML(page.chapter || '')}" placeholder="Capitolo 1" /></div>
+    <div class="field"><label for="pageNotes">FUNZIONE NARRATIVA</label><textarea id="pageNotes" data-field="notes" placeholder="Cosa deve ottenere questa pagina? Es. introdurre il rivale e creare tensione.">${escapeHTML(page.notes)}</textarea><small>Annota l’obiettivo emotivo o narrativo della tavola.</small></div>
+    <div class="divider"></div>
+    <h3 class="inspector-section-title">Sceneggiatura e dialoghi</h3>
+    <div class="field"><label for="pageScript">TESTO DELLA TAVOLA</label><textarea id="pageScript" class="script-field" data-field="script" placeholder="V1 — Campo medio: ...\nPERSONAGGIO: ...\nSFX: ...">${escapeHTML(page.script)}</textarea><small>Puoi usare V1, V2… per le vignette e il nome del personaggio prima della battuta.</small></div>
+    <div class="divider"></div>
+    <div class="field-row"><div class="field"><label for="panelCount">NUMERO VIGNETTE</label><select id="panelCount" data-field="panelCount">${[1,2,3,4,5,6,7,8,9].map(n=>`<option value="${n}" ${page.panelCount===n?'selected':''}>${n}</option>`).join('')}</select></div><div class="field"><label>POSIZIONE</label><div class="field-input-static">${String(index+1).padStart(2,'0')} / ${String(state.pages.length).padStart(2,'0')}</div></div></div>
+    ${page.imageData ? `<button class="delete-image" id="removeImage">Rimuovi l’immagine mantenendo la scheda della tavola</button>` : `<div class="hint-card"><strong>Questa pagina è ancora una bozza</strong><p>Quando avrai generato l’illustrazione in ChatGPT, usa “Importa tavola” per inserirla qui.</p></div>`}
+  `;
+}
+function getGrammarSuggestions(page) {
+  const text = page.script || '';
+  if (!text.trim()) return [{kind:'tip',tag:'PRIMO PASSO',title:'Scrivi la sceneggiatura',body:'Inserisci descrizioni, battute e suoni. L’analisi locale potrà controllare leggibilità, punteggiatura e densità dei balloon.'}];
+  const findings = [];
+  const dialogueLines = text.split('\n').filter(line => /:/.test(line) && line.trim().length > 0);
+  const words = text.trim().split(/\s+/).length;
+  const chars = text.length;
+  const balloonTexts = dialogueLines.map(line => line.slice(line.indexOf(':')+1).trim()).filter(Boolean);
+  if (/[!?]{3,}/.test(text)) findings.push({kind:'warning',tag:'PUNTEGGIATURA',title:'Attenzione a !!! o ???',body:'Più di due segni consecutivi possono appesantire il balloon. Valuta se l’intensità si capisce già dal disegno o dalla battuta.'});
+  if (/(\b\w+\b)(?:\s+\1){2,}/i.test(text)) findings.push({kind:'warning',tag:'RIPETIZIONI',title:'Possibile ripetizione ravvicinata',body:'Controlla se una parola viene ripetuta involontariamente. La ripetizione può essere una scelta espressiva, ma deve sembrare intenzionale.'});
+  if (balloonTexts.some(line => line.length > 120)) findings.push({kind:'warning',tag:'BALLOON',title:'Battuta probabilmente troppo lunga',body:'Una battuta supera 120 caratteri: valuta di dividerla in due balloon, sintetizzarla o distribuire l’informazione su più vignette.'});
+  if (dialogueLines.length > 0 && balloonTexts.length && Math.max(...balloonTexts.map(x=>x.length)) > 80) findings.push({kind:'tip',tag:'LEGGIBILITÀ',title:'Controlla la densità del testo',body:'I balloon lunghi rallentano la lettura e occupano spazio visivo. Prova a mantenere una battuta per idea.'});
+  if (words > 100 && page.panelCount <= 3) findings.push({kind:'warning',tag:'RITMO',title:'Molto testo per poche vignette',body:'La pagina contiene oltre 100 parole ma ha poche vignette. Potrebbe diventare una pagina molto verbosa: valuta una pausa visiva o una tavola aggiuntiva.'});
+  if (dialogueLines.length === 0) findings.push({kind:'tip',tag:'FORMATO',title:'Distingui i livelli di testo',body:'Puoi indicare le battute come PERSONAGGIO: testo, gli effetti sonori come SFX: BOOM! e le didascalie come DIDASCALIA: testo.'});
+  if (!/[.!?…]["»)]?$/.test(text.trim())) findings.push({kind:'tip',tag:'PUNTEGGIATURA',title:'Rileggi la chiusura delle battute',body:'Verifica che ogni frase abbia una chiusura coerente. Il punto finale può essere omesso in alcune convenzioni grafiche, purché lo stile resti uniforme.'});
+  if (findings.length === 0) findings.push({kind:'good',tag:'CONTROLLO LOCALE',title:'Nessuna criticità evidente',body:'Il controllo automatico non rileva problemi comuni. Non sostituisce una revisione editoriale: rileggi ad alta voce per verificare naturalezza e ritmo.'});
+  findings.unshift({kind:'tip',tag:'VOLUME TESTO',title:`${words} parole · ${chars} caratteri`,body:`${dialogueLines.length} righe con etichetta e ${page.panelCount} vignette impostate. Come punto di partenza, cerca di mantenere il testo funzionale all’azione e lasciare al disegno ciò che può raccontare.`});
+  return findings;
+}
+function renderGrammar(page) {
+  const findings = getGrammarSuggestions(page);
+  return `<div class="section-kicker">REVISIONE DELLA TAVOLA</div><h3 class="inspector-section-title" style="margin-top:6px">Controllo dei dialoghi</h3><p class="inspector-note">Analisi euristica eseguita nel browser: individua alcuni problemi frequenti, ma non è un correttore grammaticale completo.</p><div class="divider"></div>${findings.map(item=>`<div class="suggestion ${item.kind}"><span class="suggestion-tag">${item.tag}</span><strong>${item.title}</strong><p>${item.body}</p></div>`).join('')}<div class="divider"></div><h3 class="inspector-section-title">Mini checklist editoriale</h3><div class="pill-row"><span class="pill">Una voce per balloon</span><span class="pill">Code di balloon chiare</span><span class="pill">Testo leggibile</span><span class="pill">SFX coerenti</span></div>`;
+}
+function renderLayout(page) {
+  const tips = {
+    cinematic: ['Alterna campi larghi e dettagli per guidare l’occhio.','Usa una vignetta più ampia per il momento emotivo o la rivelazione.','Lascia spazio negativo: non riempire ogni area con testo.'],
+    classic: ['Mantieni una griglia regolare per le scene dialogate.','Usa la dimensione delle vignette per variare il ritmo senza confondere la lettura.','Mantieni margini e gutter costanti.'],
+    action: ['Prepara la direzione del movimento prima di rompere la griglia.','Una vignetta dominante può rendere leggibile il colpo decisivo.','Controlla che l’ordine di lettura resti inequivocabile.'],
+    splash: ['Una splash page funziona quando l’immagine comunica un evento importante.','Riduci balloon e didascalie: lascia parlare la composizione.','La pagina successiva dovrebbe raccogliere la conseguenza di questa immagine.']
+  };
+  return `<div class="section-kicker">COMPOSIZIONE E RITMO</div><h3 class="inspector-section-title" style="margin-top:6px">Scegli una struttura</h3><p class="inspector-note">La struttura guida la bozza. Puoi cambiare schema in qualsiasi momento.</p><div class="divider"></div>${Object.entries(layoutPatterns).map(([key,layout])=>`<button class="layout-card ${page.layout===key?'selected':''}" data-layout="${key}">${makeLayoutMini(key)}<span class="layout-copy"><strong>${layout.name}</strong><small>${layout.description}</small></span></button>`).join('')}<div class="divider"></div><h3 class="inspector-section-title">Suggerimenti per questa struttura</h3>${tips[page.layout].map((tip,i)=>`<div class="suggestion"><span class="suggestion-tag">${String(i+1).padStart(2,'0')} / REGIA</span><p>${tip}</p></div>`).join('')}<div class="hint-card"><strong>Regola d’oro</strong><p>Prima di aggiungere effetti e dettagli, verifica che sia chiaro dove guardare per primo, secondo e terzo.</p></div>`;
+}
+function renderInspector() {
+  const page = selectedPage();
+  if (!page) {
+    inspectorEl.innerHTML = `<div class="empty-inspector"><div class="section-kicker">PANNELLO EDITORIALE</div><h3 class="inspector-section-title" style="margin-top:8px">Il tuo assistente di regia</h3><p class="inspector-note">Seleziona una tavola per gestire sceneggiatura, balloon, struttura e suggerimenti di composizione.</p><div class="divider"></div><div class="hint-card"><strong>Come iniziare</strong><p>1. Importa una tavola generata con ChatGPT o crea una pagina vuota.<br><br>2. Scrivi la funzione narrativa e le battute.<br><br>3. Scegli una struttura di vignette e controlla i suggerimenti.<br><br>4. Riordina e scarica la sequenza in ZIP.</p></div></div>`;
+    return;
+  }
+  document.querySelectorAll('.tab').forEach(tab=>tab.classList.toggle('active',tab.dataset.tab===state.activeTab));
+  if (state.activeTab === 'grammar') inspectorEl.innerHTML = renderGrammar(page);
+  else if (state.activeTab === 'layout') inspectorEl.innerHTML = renderLayout(page);
+  else inspectorEl.innerHTML = renderPageInspector(page);
+}
+function render() {
+  renderPageList();
+  renderCanvas();
+  renderSequence();
+  renderInspector();
+}
+
+function crc32(bytes) {
+  let crc = -1;
+  for (let i=0; i<bytes.length; i++) {
+    crc ^= bytes[i];
+    for (let j=0; j<8; j++) crc = (crc >>> 1) ^ (-(crc & 1) & 0xEDB88320);
+  }
+  return (crc ^ -1) >>> 0;
+}
+function u16(value) { const a = new Uint8Array(2); new DataView(a.buffer).setUint16(0,value,true); return a; }
+function u32(value) { const a = new Uint8Array(4); new DataView(a.buffer).setUint32(0,value>>>0,true); return a; }
+function concatBytes(parts) { const size=parts.reduce((sum,p)=>sum+p.length,0); const out=new Uint8Array(size); let offset=0; for(const part of parts){out.set(part,offset);offset+=part.length;} return out; }
+function dataUrlToBytes(dataUrl) {
+  const base64 = dataUrl.split(',')[1] || '';
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for(let i=0;i<binary.length;i++) bytes[i]=binary.charCodeAt(i);
+  return bytes;
+}
+function createZip(entries) {
+  const encoder = new TextEncoder();
+  const localParts = [];
+  const centralParts = [];
+  let offset = 0;
+  for (const entry of entries) {
+    const name = encoder.encode(entry.name);
+    const data = entry.data instanceof Uint8Array ? entry.data : encoder.encode(entry.data);
+    const crc = crc32(data);
+    const local = concatBytes([u32(0x04034b50),u16(20),u16(0x0800),u16(0),u16(0),u16(0),u32(crc),u32(data.length),u32(data.length),u16(name.length),u16(0),name,data]);
+    localParts.push(local);
+    const central = concatBytes([u32(0x02014b50),u16(20),u16(20),u16(0x0800),u16(0),u16(0),u16(0),u32(crc),u32(data.length),u32(data.length),u16(name.length),u16(0),u16(0),u16(0),u16(0),u32(0),u32(offset),name]);
+    centralParts.push(central);
+    offset += local.length;
+  }
+  const centralDirectory = concatBytes(centralParts);
+  const end = concatBytes([u32(0x06054b50),u16(0),u16(0),u16(entries.length),u16(entries.length),u32(centralDirectory.length),u32(offset),u16(0)]);
+  return new Blob([...localParts,centralDirectory,end],{type:'application/zip'});
+}
+function safeFileName(name) { return (name || 'tavola').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9._-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,70) || 'tavola'; }
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download=filename; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+function makeScriptDocument() {
+  const lines = [`# ${state.title}`, `## ${state.chapter}`, '', `Numero tavole: ${state.pages.length}`, ''];
+  state.pages.forEach((page,index)=>{
+    lines.push(`## Tavola ${String(index+1).padStart(2,'0')} — ${page.title || 'Senza titolo'}`);
+    lines.push(`Capitolo: ${page.chapter || ''}`);
+    lines.push(`Impostazione: ${layoutPatterns[page.layout]?.name || page.layout} · ${page.panelCount} vignette`);
+    if(page.notes) lines.push('', `Funzione narrativa: ${page.notes}`);
+    if(page.script) lines.push('', '### Sceneggiatura', page.script);
+    if(page.imageName) lines.push('', `Immagine originale: ${page.imageName}`);
+    lines.push('');
+  });
+  return lines.join('\n');
+}
+function buildExportZip() {
+  if (!state.pages.length) throw new Error('Aggiungi almeno una tavola prima di esportare.');
+  const entries = [];
+  const manifest = {project:state.title, exportedAt:new Date().toISOString(), readingOrder:state.pages.map((page,index)=>({number:index+1,title:page.title||`Tavola ${index+1}`,chapter:page.chapter||'',image:page.imageData?`tavole/${String(index+1).padStart(3,'0')}-${safeFileName(page.imageName||page.title||'tavola')}`:null,layout:page.layout,panelCount:page.panelCount,notes:page.notes,script:page.script}))};
+  state.pages.forEach((page,index)=>{
+    if(!page.imageData) return;
+    const mimeExt = ({'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'})[String(page.imageType || '').toLowerCase()];
+    const fileExt = String(page.imageName || '').split('.').pop().toLowerCase();
+    const ext = mimeExt || (fileExt ? fileExt.replace('jpeg','jpg').replace(/[^a-z0-9]/gi,'') : 'png');
+    entries.push({name:`tavole/${String(index+1).padStart(3,'0')}-${safeFileName(page.imageName||page.title||'tavola')}.${ext}`,data:dataUrlToBytes(page.imageData)});
+  });
+  entries.push({name:'sequenza.json',data:JSON.stringify(manifest,null,2)});
+  entries.push({name:'sceneggiatura.md',data:makeScriptDocument()});
+  entries.push({name:'LEGGIMI.txt',data:'Comic-Maker — archivio Topoloni K.O.\n\nLe immagini nella cartella tavole/ sono ordinate secondo la sequenza di lettura.\nsequenza.json contiene metadati e ordine delle pagine.\nsceneggiatura.md contiene note narrative e dialoghi.\n\nLe pagine senza immagine sono presenti nei metadati e nella sceneggiatura.'});
+  const blob = createZip(entries);
+  return { blob, filename: `${safeFileName(state.title)}-tavole.zip` };
+}
+function exportZip() {
+  try {
+    const archive = buildExportZip();
+    downloadBlob(archive.blob, archive.filename);
+    showToast('Archivio ZIP creato');
+  } catch (error) { showToast(error.message || 'Impossibile creare lo ZIP'); }
+}
+
+function supportedPageCount() {
+  return state.pages.filter(page => {
+    if (!page.imageData) return false;
+    return Boolean({'image/jpeg':1,'image/png':1,'image/webp':1,'image/gif':1}[String(page.imageType || '').toLowerCase()] || /\.(jpe?g|png|webp|gif)$/i.test(page.imageName || ''));
+  }).length;
+}
+function openPublishDialog() {
+  const illustrated = state.pages.filter(page => page.imageData).length;
+  const publishable = supportedPageCount();
+  const drafts = state.pages.length - illustrated;
+  $('#publishTitle').value = state.chapter?.trim() || 'Topoloni K.O.';
+  $('#publishDescription').value = '';
+  $('#publishToken').value = '';
+  $('#publishConfirm').textContent = 'Crea ZIP e pubblica ↗';
+  $('#publishStatus').textContent = '';
+  $('#publishProgress').classList.add('hidden');
+  $('#publishProgressBar').style.width = '0%';
+  $('#publishResult').classList.add('hidden');
+  $('#publishSummary').innerHTML = `<strong>${publishable} tavole pronte</strong> per la pubblicazione · ${drafts} bozze senza immagine non saranno inviate${illustrated > publishable ? ` · ${illustrated-publishable} immagini in formato non supportato saranno escluse` : ''}. Lo ZIP includerà anche sequenza e sceneggiatura come metadati.`;
+  $('#publishModal').classList.remove('hidden');
+  updatePublishReady();
+  $('#publishTitle').focus();
+}
+function closePublishDialog() {
+  if (publishBusy) return;
+  $('#publishToken').value = '';
+  $('#publishModal').classList.add('hidden');
+}
+function updatePublishReady() {
+  $('#publishConfirm').disabled = publishBusy || supportedPageCount() === 0 || !$('#publishTitle').value.trim() || !$('#publishToken').value.trim();
+  $('#publishClose').disabled = publishBusy;
+  $('#publishCancel').disabled = publishBusy;
+}
+function publishProgress(done,total,message) {
+  $('#publishProgress').classList.remove('hidden');
+  $('#publishProgressBar').style.width = `${Math.round(done/total*100)}%`;
+  $('#publishStatus').textContent = message;
+}
+function decodeGitHubText(content) {
+  const binary = atob(String(content || '').replace(/\s/g,''));
+  const bytes = new Uint8Array(binary.length);
+  for (let i=0;i<binary.length;i++) bytes[i] = binary.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+function encodeGitHubText(value) {
+  const bytes = new TextEncoder().encode(value);
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i=0;i<bytes.length;i+=chunk) binary += String.fromCharCode(...bytes.subarray(i,Math.min(i+chunk,bytes.length)));
+  return btoa(binary);
+}
+function bufferToGitHubBase64(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i=0;i<bytes.length;i+=chunk) binary += String.fromCharCode(...bytes.subarray(i,Math.min(i+chunk,bytes.length)));
+  return btoa(binary);
+}
+async function githubRequest(path, token, options = {}) {
+  const method = options.method || 'GET';
+  const encodedPath = path.split('/').map(encodeURIComponent).join('/');
+  const query = method === 'GET' ? `?ref=${encodeURIComponent(PUBLISH_TARGET.branch)}` : '';
+  const response = await fetch(`${GITHUB_API}/contents/${encodedPath}${query}`, {
+    method,
+    headers: {
+      Accept: 'application/vnd.github+json',
+      Authorization: `Bearer ${token}`,
+      'X-GitHub-Api-Version': '2022-11-28',
+      'Content-Type': 'application/json'
+    },
+    body: options.body ? JSON.stringify(options.body) : undefined
+  });
+  if (!response.ok) {
+    let detail = `HTTP ${response.status}`;
+    try { detail = (await response.json()).message || detail; } catch (_) {}
+    throw new Error(`GitHub (${path}): ${detail}`);
+  }
+  return response.json();
+}
+async function putGitHubFile(path, content, token, message) {
+  return githubRequest(path, token, {method:'PUT',body:{message,content,branch:PUBLISH_TARGET.branch}});
+}
+function slugifyChapter(value) {
+  return String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,55) || 'capitolo';
+}
+async function publishChapter() {
+  if (publishBusy) return;
+  const token = $('#publishToken').value.trim();
+  const title = $('#publishTitle').value.trim();
+  const description = $('#publishDescription').value.trim();
+  if (!token || !title) { $('#publishStatus').textContent = 'Inserisci il titolo e il token GitHub.'; return; }
+  if (title.length > 90 || description.length > 260) { $('#publishStatus').textContent = 'Titolo o descrizione oltre il limite consentito.'; return; }
+  if (typeof JSZip === 'undefined') { $('#publishStatus').textContent = 'Non riesco a caricare il lettore ZIP. Ricarica la pagina e riprova.'; return; }
+  if (supportedPageCount() === 0) { $('#publishStatus').textContent = 'Aggiungi almeno una tavola JPG, PNG, WEBP o GIF.'; return; }
+
+  publishBusy = true;
+  updatePublishReady();
+  $('#publishResult').classList.add('hidden');
+  $('#publishConfirm').textContent = 'Pubblicazione…';
+  $('#publishStatus').textContent = 'Creo l’archivio ZIP del capitolo…';
+  try {
+    const archive = buildExportZip();
+    if (archive.blob.size > MAX_ARCHIVE_BYTES) throw new Error('Lo ZIP supera il limite di 80 MB previsto dalla biblioteca.');
+    publishProgress(0, 1, 'Verifico l’archivio ZIP…');
+    const zip = await JSZip.loadAsync(archive.blob);
+    const fileNames = Object.keys(zip.files).filter(name => {
+      const entry = zip.files[name];
+      const base = name.split('/').pop();
+      return !entry.dir && base && !base.startsWith('.') && !name.includes('__MACOSX/') && /\.(jpe?g|png|webp|gif|pdf)$/i.test(base);
+    }).sort((a,b) => a.localeCompare(b, undefined, {numeric:true,sensitivity:'base'}));
+    if (!fileNames.length) throw new Error('Lo ZIP non contiene tavole in un formato pubblicabile.');
+    const files = [];
+    let totalBytes = 0;
+    for (const name of fileNames) {
+      const blob = await zip.files[name].async('blob');
+      if (blob.size > MAX_PAGE_BYTES) throw new Error(`La tavola ${name} supera il limite di 20 MB.`);
+      totalBytes += blob.size;
+      if (totalBytes > MAX_ARCHIVE_BYTES) throw new Error('Il contenuto estratto supera il limite di 80 MB.');
+      files.push({original:name,blob,ext:name.split('.').pop().toLowerCase(),kind:/\.pdf$/i.test(name)?'pdf':'image'});
+    }
+
+    publishProgress(0, files.length+2, `ZIP pronto: ${files.length} tavole · ${Math.round(totalBytes/1024/1024*10)/10} MB. Verifico l’accesso a GitHub…`);
+    const headers = {Accept:'application/vnd.github+json',Authorization:`Bearer ${token}`,'X-GitHub-Api-Version':'2022-11-28'};
+    const who = await fetch('https://api.github.com/user',{headers});
+    if (!who.ok) throw new Error('Token GitHub non valido o scaduto. Verifica il token fine-grained.');
+    const repo = await fetch(GITHUB_API,{headers});
+    if (!repo.ok) throw new Error('Il token non può accedere a Topoloni-K.O. con i permessi necessari.');
+    const manifestFile = await githubRequest(PUBLISH_TARGET.manifest,token);
+    let manifest;
+    try { manifest = JSON.parse(decodeGitHubText(manifestFile.content)); }
+    catch (_) { throw new Error('L’indice pubblico dei capitoli non è leggibile: nessun capitolo è stato pubblicato.'); }
+    if (!Array.isArray(manifest.chapters)) throw new Error('Il formato dell’indice pubblico non è valido.');
+
+    const order = manifest.chapters.reduce((max,item)=>Math.max(max,Number(item.order)||0),0)+1;
+    const slug = `${slugifyChapter(title)}-${Date.now().toString().slice(-6)}`;
+    const folder = `chapters/${slug}`;
+    const pageRecords = [];
+    const total = files.length + 2;
+    for (let i=0;i<files.length;i++) {
+      const item = files[i];
+      const number = String(i+1).padStart(3,'0');
+      const filename = `page-${number}.${item.ext === 'jpeg' ? 'jpg' : item.ext}`;
+      const base64 = bufferToGitHubBase64(await item.blob.arrayBuffer());
+      await putGitHubFile(`${folder}/${filename}`,base64,token,`Aggiunge ${title} — pagina ${number}`);
+      pageRecords.push({file:filename,kind:item.kind});
+      publishProgress(i+1,total,`Caricamento delle tavole: ${i+1} di ${files.length}…`);
+    }
+
+    const publishedAt = new Date().toISOString();
+    const chapterData = {title,description,slug,order,publishedAt,pages:pageRecords};
+    await putGitHubFile(`${folder}/chapter.json`,encodeGitHubText(JSON.stringify(chapterData,null,2)),token,`Aggiunge metadati ${title}`);
+    publishProgress(files.length+1,total,'Tavole caricate. Aggiorno l’indice pubblico…');
+    manifest.chapters.push({title,description,slug,order,publishedAt,pagesCount:pageRecords.length});
+    try {
+      await githubRequest(PUBLISH_TARGET.manifest,token,{method:'PUT',body:{message:`Pubblica capitolo ${title}`,content:encodeGitHubText(JSON.stringify(manifest,null,2)),sha:manifestFile.sha,branch:PUBLISH_TARGET.branch}});
+    } catch (error) {
+      throw new Error(`${error.message} Le tavole sono state caricate, ma non sono ancora visibili nella biblioteca: riprova la pubblicazione oppure controlla il repository.`);
+    }
+
+    publishProgress(total,total,'Capitolo pubblicato correttamente. GitHub Actions aggiornerà la biblioteca.');
+    $('#publishToken').value = '';
+    $('#publishResult').classList.remove('hidden');
+    $('#publishedChapterLink').href = `https://${PUBLISH_TARGET.owner}.github.io/${encodeURIComponent(PUBLISH_TARGET.repo)}/`;
+    $('#publishConfirm').textContent = 'Pubblicato ✓';
+    $('#publishStatus').textContent = `“${title}” è stato aggiunto alla biblioteca con ${pageRecords.length} pagine.`;
+    showToast('Capitolo inviato a Topoloni K.O.');
+  } catch (error) {
+    $('#publishStatus').textContent = error.message || 'Errore durante la pubblicazione.';
+    $('#publishConfirm').textContent = 'Riprova pubblicazione ↗';
+  } finally {
+    publishBusy = false;
+    updatePublishReady();
+    if ($('#publishConfirm').textContent === 'Pubblicazione…') $('#publishConfirm').textContent = 'Crea ZIP e pubblica ↗';
+  }
+}
+function exportBackup() {
+  const blob = new Blob([JSON.stringify(state)],{type:'application/json'});
+  downloadBlob(blob,`${safeFileName(state.title)}-backup.json`);
+  showToast('Backup del progetto scaricato');
+}
+async function importBackup(file) {
+  try {
+    const parsed = JSON.parse(await file.text());
+    if (!parsed || !Array.isArray(parsed.pages)) throw new Error('Formato non valido');
+    state = {...defaultState(),...parsed,selectedId:parsed.pages[0]?.id || null};
+    render(); scheduleSave(); showToast('Backup ripristinato');
+  } catch (error) { showToast('Backup non valido o danneggiato'); }
+}
+
+// Main interactions
+$('#addBlankButton').addEventListener('click',()=>createPage());
+$('#emptyCreate').addEventListener('click',()=>createPage());
+$('#pageUpload').addEventListener('change',async event=>{await importImages(event.target.files);event.target.value='';});
+$('#uploadToolbar').addEventListener('click',()=>$('#pageUpload').click());
+$('#emptyUpload').addEventListener('click',()=>$('#pageUpload').click());
+$('#exportButton').addEventListener('click',exportZip);
+$('#publishButton').addEventListener('click',openPublishDialog);
+$('#publishClose').addEventListener('click',closePublishDialog);
+$('#publishCancel').addEventListener('click',closePublishDialog);
+$('#publishConfirm').addEventListener('click',publishChapter);
+$('#publishTitle').addEventListener('input',updatePublishReady);
+$('#publishToken').addEventListener('input',updatePublishReady);
+$('#publishModal').addEventListener('click',event=>{if(event.target.id==='publishModal')closePublishDialog();});
+window.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('#publishModal').classList.contains('hidden'))closePublishDialog();});
+$('#backupButton').addEventListener('click',exportBackup);
+$('#restoreButton').addEventListener('click',()=>$('#backupImport').click());
+$('#backupImport').addEventListener('change',async event=>{if(event.target.files[0]) await importBackup(event.target.files[0]);event.target.value='';});
+$('#openChatGPT').addEventListener('click',()=>window.open('https://chatgpt.com/','_blank','noopener,noreferrer'));
+$('#moveUp').addEventListener('click',()=>{if(state.selectedId)movePage(state.selectedId,-1);});
+$('#moveDown').addEventListener('click',()=>{if(state.selectedId)movePage(state.selectedId,1);});
+$('#deletePage').addEventListener('click',deleteSelectedPage);
+
+document.querySelector('.inspector-tabs').addEventListener('click',event=>{
+  const tab=event.target.closest('[data-tab]'); if(!tab)return;
+  state.activeTab=tab.dataset.tab; renderInspector(); scheduleSave();
+});
+
+pageListEl.addEventListener('click',event=>{
+  const item=event.target.closest('[data-page-id]'); if(!item)return;
+  state.selectedId=item.dataset.pageId; state.activeTab='page'; render();
+});
+$('#sequenceStrip').addEventListener('click',event=>{
+  const item=event.target.closest('[data-page-id]'); if(!item)return;
+  state.selectedId=item.dataset.pageId; state.activeTab='page'; render();
+});
+pageListEl.addEventListener('dragstart',event=>{const item=event.target.closest('[data-page-id]');if(!item)return;draggedId=item.dataset.pageId;event.dataTransfer.effectAllowed='move';});
+pageListEl.addEventListener('dragover',event=>{if(event.target.closest('[data-page-id]'))event.preventDefault();});
+pageListEl.addEventListener('drop',event=>{
+  event.preventDefault(); const target=event.target.closest('[data-page-id]'); if(!target||!draggedId||target.dataset.pageId===draggedId)return;
+  const from=state.pages.findIndex(p=>p.id===draggedId),to=state.pages.findIndex(p=>p.id===target.dataset.pageId);
+  const [item]=state.pages.splice(from,1);state.pages.splice(to,0,item);state.selectedId=draggedId;draggedId=null;render();scheduleSave();
+});
+inspectorEl.addEventListener('input',event=>{
+  const field=event.target.dataset.field; if(!field)return;
+  const page=selectedPage(); if(!page)return;
+  let value=event.target.value;
+  if(field==='panelCount') value=Number(value);
+  const index=state.pages.findIndex(p=>p.id===page.id);
+  state.pages[index]={...page,[field]:value};
+  if(field==='title'||field==='chapter'||field==='panelCount') renderPageList();
+  renderSequence(); renderCanvas(); scheduleSave();
+});
+inspectorEl.addEventListener('change',event=>{
+  const field=event.target.dataset.field; if(field==='panelCount'){const page=selectedPage();updatePage(page.id,{panelCount:Number(event.target.value)});}
+});
+inspectorEl.addEventListener('click',event=>{
+  const tab=event.target.closest('[data-tab]');
+  if(tab){state.activeTab=tab.dataset.tab;renderInspector();return;}
+  const layout=event.target.closest('[data-layout]');
+  if(layout){const page=selectedPage();updatePage(page.id,{layout:layout.dataset.layout});return;}
+  if(event.target.id==='removeImage'){const page=selectedPage();updatePage(page.id,{imageData:null,imageName:'',imageType:'',width:0,height:0});showToast('Immagine rimossa');}
+});
+
+// A simple drag-and-drop target for image files on the canvas.
+const canvasStage=$('#canvasStage');
+canvasStage.addEventListener('dragover',event=>{if([...event.dataTransfer.types].includes('Files')){event.preventDefault();canvasStage.classList.add('drop-active');}});
+canvasStage.addEventListener('dragleave',()=>canvasStage.classList.remove('drop-active'));
+canvasStage.addEventListener('drop',async event=>{if(![...event.dataTransfer.types].includes('Files'))return;event.preventDefault();canvasStage.classList.remove('drop-active');await importImages(event.dataTransfer.files);});
+
+(async function init(){
+  const saved=await readSavedProject();
+  if(saved&&Array.isArray(saved.pages)){state={...defaultState(),...saved};if(!state.selectedId||!state.pages.some(p=>p.id===state.selectedId))state.selectedId=state.pages[0]?.id||null;}
+  render();
+  if(!('indexedDB' in window)) $('#saveStatus').textContent='IndexedDB non disponibile: usa Backup progetto';
+})();
