@@ -965,8 +965,9 @@ canvasStage.addEventListener('drop',async event=>{if(![...event.dataTransfer.typ
 
 if ('serviceWorker' in navigator && window.isSecureContext) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js', {scope:'./'})
+    navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'})
       .then(registration => {
+        registration.update().catch(() => {});
         if (registration.waiting) registration.waiting.postMessage({type:'SKIP_WAITING'});
         console.info('Comic-Maker offline mode ready', registration.scope);
       })
