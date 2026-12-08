@@ -175,6 +175,14 @@ function createPage(data = {}) {
     panelCount: 3,
     script: '',
     notes: '',
+    promptIdea: '',
+    promptBeat: 'action',
+    promptShot: 'Campo medio',
+    promptComposition: 'Diagonale dinamica',
+    promptEmotion: '',
+    promptContinuity: '',
+    promptStyle: '',
+    promptBrief: '',
     ...data
   };
   state.pages.push(page);
@@ -292,6 +300,153 @@ function renderPageInspector(page) {
     ${page.imageData ? `<button class="delete-image" id="removeImage">Rimuovi l’immagine mantenendo la scheda della tavola</button>` : `<div class="hint-card"><strong>Questa pagina è ancora una bozza</strong><p>Quando avrai generato l’illustrazione in ChatGPT, usa “Importa tavola” per inserirla qui.</p></div>`}
   `;
 }
+
+const promptBeatOptions = [
+  ['intro','Introduzione / establishing'],['dialogue','Dialogo / confronto'],['action','Azione / impatto'],
+  ['reaction','Reazione'],['reveal','Rivelazione'],['suspense','Suspense / attesa'],['transition','Transizione'],['emotion','Pausa emotiva']
+];
+const promptShotOptions = [
+  ['Campo lunghissimo','Campo lunghissimo'],['Campo lungo','Campo lungo'],['Campo medio','Campo medio'],
+  ['Mezzo busto','Mezzo busto'],['Primo piano','Primo piano'],['Primissimo piano','Primissimo piano'],
+  ['Dettaglio','Dettaglio'],['Soggettiva (POV)','Soggettiva (POV)'],['Over the shoulder','Over the shoulder'],
+  ['Plongée','Plongée'],['Contre-plongée','Contre-plongée'],['Dutch angle','Dutch angle']
+];
+const promptCompositionOptions = [
+  ['Triangolare','Triangolare'],['Diagonale dinamica','Diagonale dinamica'],['Simmetrica','Simmetrica'],
+  ['Sbilanciata / tensione','Sbilanciata / tensione'],['Campo largo con spazio negativo','Campo largo con spazio negativo'],
+  ['Primo piano isolato','Primo piano isolato'],['Profondità a più piani','Profondità a più piani']
+];
+function renderPromptOptions(options, selected) {
+  return options.map(option => "<option value='" + escapeHTML(option[0]) + "'" + (option[0] === selected ? " selected" : "") + ">" + escapeHTML(option[1]) + "</option>").join('');
+}
+function promptDirectionNote(page) {
+  const beat = {
+    intro:"Prima chiarisci dove siamo: ambiente, distanze e posizione dei personaggi devono essere leggibili.",
+    dialogue:"Mantieni l'asse d'azione e la continuità degli sguardi; alterna le inquadrature senza invertire casualmente la posizione dei personaggi.",
+    action:"Rendi leggibili anticipazione, traiettoria e impatto. La posa deve comunicare la direzione del movimento anche senza effetti.",
+    reaction:"La reazione deve essere leggibile nel volto e nel gesto. Un primo piano o un dettaglio può dare peso alla pausa.",
+    reveal:"Controlla cosa viene mostrato al lettore e in quale momento: prepara il dettaglio senza svelare tutto troppo presto.",
+    suspense:"Usa fuori campo, ombre e spazio negativo per controllare l'attesa; non nascondere però l'informazione necessaria a capire la scena.",
+    transition:"Crea un ponte visivo o spaziale con la tavola precedente e rendi chiaro il cambio di luogo o di tempo.",
+    emotion:"Riduci gli elementi concorrenti e lascia respirare il momento; gesto, sguardo e composizione devono sostenere l'emozione."
+  };
+  const shots = {
+    "Campo lunghissimo":"L'ambiente domina; il personaggio può apparire piccolo e isolato.",
+    "Campo lungo":"Mostra corpo intero e rapporto con lo spazio, mantenendo leggibile l'azione.",
+    "Campo medio":"Equilibra gesto, personaggio e ambiente; utile per azioni e dialoghi dinamici.",
+    "Mezzo busto":"Concentra l'attenzione su postura, mani e interazione.",
+    "Primo piano":"Privilegia emozione e sguardo; evita dettagli di sfondo che distraggono.",
+    "Primissimo piano":"Usalo per un dettaglio emotivo o una rivelazione intensa.",
+    "Dettaglio":"Inquadra un oggetto, una mano o un indizio; il dettaglio deve avere una funzione narrativa precisa.",
+    "Soggettiva (POV)":"Mostra ciò che vede il personaggio e orienta chiaramente lo sguardo del lettore.",
+    "Over the shoulder":"Mantieni riconoscibili spalla, posizione e direzione dello sguardo tra i personaggi.",
+    "Plongée":"La visuale dall'alto può suggerire vulnerabilità, distanza o controllo dello spazio.",
+    "Contre-plongée":"La visuale dal basso può dare imponenza o minaccia; evita distorsioni casuali.",
+    "Dutch angle":"L'inclinazione deve sottolineare instabilità o tensione, non essere solo decorativa."
+  };
+  return (beat[page.promptBeat || 'action'] || beat.action) + " " + (shots[page.promptShot || 'Campo medio'] || "");
+}
+function buildPromptBrief(page) {
+  const index = state.pages.indexOf(page);
+  const previous = index > 0 ? state.pages[index-1] : null;
+  const next = index >= 0 && index < state.pages.length-1 ? state.pages[index+1] : null;
+  const summary = (item, number) => {
+    if (!item) return "";
+    const parts = ["Tavola " + String(number).padStart(2,'0') + ": " + (item.title || "Senza titolo")];
+    if (item.notes) parts.push("funzione: " + item.notes);
+    if (item.script) parts.push("azione/dialoghi: " + item.script.slice(0,420));
+    return parts.join(" — ");
+  };
+  return [
+    "BRIEF DI REGIA PER COMIC-MAKER",
+    "",
+    "Agisci come assistente di regia, sceneggiatore visivo e consulente di grammatica del fumetto. Trasforma il mio appunto in un'immagine coerente con la sequenza, non limitarti a riscriverlo.",
+    "",
+    "PROGETTO: " + (state.title || "Topoloni K.O."),
+    "CAPITOLO: " + (page.chapter || state.chapter || ""),
+    "POSIZIONE: tavola " + (index+1) + " di " + state.pages.length,
+    "TITOLO: " + (page.title || "Senza titolo"),
+    "FUNZIONE NARRATIVA: " + (page.notes || "Da definire a partire dall'appunto"),
+    "",
+    "APPUNTO GREZZO",
+    page.promptIdea || page.notes || "Aiutami a definire la scena a partire dalla sceneggiatura.",
+    "",
+    "SCENEGGIATURA E DIALOGHI",
+    page.script || "Non specificati. Non inventare dialoghi o scritte nell'immagine.",
+    "",
+    "REGIA DESIDERATA",
+    "Beat narrativo: " + (promptBeatOptions.find(o=>o[0]===(page.promptBeat||'action'))?.[1] || "Azione / impatto"),
+    "Inquadratura principale: " + (page.promptShot || "Campo medio"),
+    "Composizione: " + (page.promptComposition || "Diagonale dinamica"),
+    "Emozione/atmosfera: " + (page.promptEmotion || "Da dedurre dall'azione"),
+    "Continuità visiva: " + (page.promptContinuity || "Mantieni coerenti personaggi, abiti, oggetti, orientamento e ambiente rispetto alle tavole vicine e alle immagini di riferimento che allegherò."),
+    "Stile/riferimenti: " + (page.promptStyle || "Mantieni lo stile grafico e il character design già stabiliti nel progetto; usa le immagini di riferimento allegate come vincolo visivo."),
+    "",
+    "GRAMMATICA E STRUTTURA",
+    "Layout: " + (layoutPatterns[page.layout]?.name || page.layout || "Cinematografica"),
+    "Numero di vignette previsto: " + page.panelCount,
+    "Rispetta l'ordine di lettura occidentale da sinistra a destra e dall'alto verso il basso, gutter chiari e gerarchia visiva inequivocabile. Se ci sono più vignette, varia le inquadrature in funzione dell'azione.",
+    "",
+    "CONTINUITÀ NELLA SEQUENZA",
+    summary(previous,index) || "Prima tavola: stabilisci chiaramente spazio e riferimenti visivi.",
+    summary(next,index+2) || "La tavola successiva non è ancora definita.",
+    "",
+    "IL TUO COMPITO",
+    "1. Valuta se inquadratura, composizione e numero di vignette funzionano per il beat narrativo; segnala eventuali contraddizioni e proponi correzioni concrete.",
+    "2. Genera un prompt visivo finale, preciso e pronto per il generatore d'immagini, preferibilmente in inglese se migliora il risultato.",
+    "3. Specifica disposizione delle vignette, piani, direzione dei movimenti, sguardi, luce e dettagli indispensabili alla lettura.",
+    "4. Proteggi la continuità dei personaggi e degli oggetti: non cambiare design, abiti o proporzioni senza richiesta.",
+    "5. Non inserire testo casuale, lettering illeggibile o balloon inventati. Rispetta le battute indicate e lascia spazio pulito per il lettering quando necessario.",
+    "6. Restituisci anche una breve lista di elementi da evitare. Non generare un layout diverso da quello richiesto."
+  ].join("\n");
+}
+function renderPromptStudio(page) {
+  const index = state.pages.indexOf(page);
+  const grammar = getGrammarSuggestions(page).slice(0,2);
+  const output = page.promptBrief
+    ? "<div class='field'><label for='promptBriefOutput'>BRIEF PRONTO PER CHATGPT</label><textarea id='promptBriefOutput' class='prompt-brief-output' readonly>" + escapeHTML(page.promptBrief) + "</textarea><small>Include sceneggiatura, regia, grammatica e contesto delle tavole adiacenti.</small></div>"
+    : "<div class='prompt-empty'>Il briefing comparirà qui dopo aver preparato la scheda.</div>";
+  return "<div class='prompt-lead'><span class='section-kicker'>DAL TUO APPUNTO ALL'IMMAGINE</span><h3 class='inspector-section-title'>Costruiamo il prompt insieme</h3><p>Scrivi quello che immagini, anche in modo grezzo. La scheda raccoglie regia, grammatica del fumetto e continuità della sequenza per preparare una richiesta completa da passare a ChatGPT.</p></div>" +
+    "<div class='field'><label for='promptIdea'>1 · COSA VUOI RACCONTARE / APPUNTO GREZZO</label><textarea id='promptIdea' data-field='promptIdea' class='prompt-idea' placeholder='Es. Ferdi entra nella stanza, vede il rivale in fondo e capisce che è una trappola...'>" + escapeHTML(page.promptIdea || "") + "</textarea><small>Non serve conoscere già il linguaggio tecnico: descrivi cosa deve succedere e cosa deve provare il lettore.</small></div>" +
+    "<div class='field-row'><div class='field'><label for='promptBeat'>FUNZIONE NARRATIVA</label><select id='promptBeat' data-field='promptBeat'>" + renderPromptOptions(promptBeatOptions,page.promptBeat||'action') + "</select></div><div class='field'><label for='promptShot'>INQUADRATURA PRINCIPALE</label><select id='promptShot' data-field='promptShot'>" + renderPromptOptions(promptShotOptions,page.promptShot||'Campo medio') + "</select></div></div>" +
+    "<div class='field'><label for='promptComposition'>COMPOSIZIONE / GUIDA DELL'OCCHIO</label><select id='promptComposition' data-field='promptComposition'>" + renderPromptOptions(promptCompositionOptions,page.promptComposition||'Diagonale dinamica') + "</select></div>" +
+    "<div class='field'><label for='promptEmotion'>EMOZIONE / ATMOSFERA</label><input id='promptEmotion' data-field='promptEmotion' value='" + escapeHTML(page.promptEmotion||"") + "' placeholder='Es. tensione trattenuta, sorpresa, comicità assurda' /></div>" +
+    "<div class='field'><label for='promptContinuity'>CONTINUITÀ CON LE ALTRE TAVOLE</label><textarea id='promptContinuity' data-field='promptContinuity' placeholder='Personaggi, abiti, oggetti, direzione di movimento, luogo, dettagli da non cambiare...'>" + escapeHTML(page.promptContinuity||"") + "</textarea></div>" +
+    "<div class='field'><label for='promptStyle'>STILE VISIVO / RIFERIMENTI</label><textarea id='promptStyle' data-field='promptStyle' placeholder='Mantieni il character design e lo stile grafico già stabiliti. Allegherò eventuali immagini di riferimento.'>" + escapeHTML(page.promptStyle||"") + "</textarea></div>" +
+    "<div class='prompt-direction'><span class='suggestion-tag'>AIUTO REGIA</span><p>" + escapeHTML(promptDirectionNote(page)) + "</p><small>Tavola " + (index+1) + " di " + state.pages.length + " · " + (layoutPatterns[page.layout]?.name||page.layout) + " · " + page.panelCount + " vignette previste</small></div>" +
+    "<div class='prompt-grammar'><span class='suggestion-tag'>GRAMMATICA DEL FUMETTO</span>" + grammar.map(item=>"<p><strong>"+escapeHTML(item.title)+":</strong> "+escapeHTML(item.body)+"</p>").join("") + "<small>Controlli locali di supporto: la valutazione narrativa finale verrà fatta insieme al prompt.</small></div>" +
+    "<div class='prompt-actions'><button class='button button-primary' data-action='create-prompt'>Prepara briefing per ChatGPT</button></div>" +
+    "<div class='prompt-output'>" + output + "<div class='prompt-actions'><button class='button button-outline' data-action='copy-prompt' "+(page.promptBrief?"":"disabled")+">Copia briefing</button><button class='button button-publish' data-action='open-prompt-chatgpt'>Copia e apri ChatGPT ↗</button></div></div>" +
+    "<div class='hint-card'><strong>Il flusso di lavoro</strong><p>1. Prepara il briefing qui. 2. ChatGPT lo trasforma in un prompt visivo definitivo e genera l'immagine. 3. Scarica l'immagine e importala in questa tavola. 4. Riordina le tavole nella sequenza. L'immagine importata resta collegata a questa scheda.</p></div>";
+}
+function copyTextToClipboard(text) {
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+  return Promise.reject(new Error("Copia negli appunti non disponibile in questo browser"));
+}
+function copyCurrentPromptBrief() {
+  const page=selectedPage();
+  if(!page)return;
+  const brief=page.promptBrief||buildPromptBrief(page);
+  if(!page.promptBrief)updatePage(page.id,{promptBrief:brief});
+  copyTextToClipboard(brief).then(()=>showToast("Briefing copiato: incollalo nella chat di ChatGPT"))
+    .catch(()=>showToast("Copia manualmente il testo dal riquadro del briefing"));
+}
+function openPromptInChatGPT() {
+  const page=selectedPage();
+  if(!page){showToast("Crea o seleziona prima una tavola");return;}
+  const brief=page.promptBrief||buildPromptBrief(page);
+  state.activeTab='prompt';
+  if(!page.promptBrief){
+    const i=state.pages.findIndex(item=>item.id===page.id);
+    state.pages[i]={...page,promptBrief:brief};
+    scheduleSave();
+  }
+  renderInspector();
+  const chatWindow=window.open("https://chatgpt.com/","_blank","noopener,noreferrer");
+  copyTextToClipboard(brief).then(()=>showToast(chatWindow?"Briefing copiato: incollalo nella nuova chat":"Briefing copiato: apri ChatGPT e incollalo"))
+    .catch(()=>showToast("ChatGPT aperto: copia il briefing dal riquadro"));
+}
+
 function getGrammarSuggestions(page) {
   const text = page.script || '';
   if (!text.trim()) return [{kind:'tip',tag:'PRIMO PASSO',title:'Scrivi la sceneggiatura',body:'Inserisci descrizioni, battute e suoni. L’analisi locale potrà controllare leggibilità, punteggiatura e densità dei balloon.'}];
@@ -327,12 +482,13 @@ function renderLayout(page) {
 function renderInspector() {
   const page = selectedPage();
   if (!page) {
-    inspectorEl.innerHTML = `<div class="empty-inspector"><div class="section-kicker">PANNELLO EDITORIALE</div><h3 class="inspector-section-title" style="margin-top:8px">Il tuo assistente di regia</h3><p class="inspector-note">Seleziona una tavola per gestire sceneggiatura, balloon, struttura e suggerimenti di composizione.</p><div class="divider"></div><div class="hint-card"><strong>Come iniziare</strong><p>1. Importa una tavola generata con ChatGPT o crea una pagina vuota.<br><br>2. Scrivi la funzione narrativa e le battute.<br><br>3. Scegli una struttura di vignette e controlla i suggerimenti.<br><br>4. Riordina e scarica la sequenza in ZIP.</p></div></div>`;
+    inspectorEl.innerHTML = `<div class="empty-inspector"><div class="section-kicker">PANNELLO EDITORIALE</div><h3 class="inspector-section-title" style="margin-top:8px">Il tuo assistente di regia</h3><p class="inspector-note">Seleziona una tavola per gestire sceneggiatura, regia e prompt. Nell'area Prompt trasformeremo i tuoi appunti in una scheda completa per ChatGPT.</p><div class="divider"></div><div class="hint-card"><strong>Come iniziare</strong><p>1. Importa una tavola generata con ChatGPT o crea una pagina vuota.<br><br>2. Scrivi la funzione narrativa e le battute.<br><br>3. Scegli una struttura di vignette e controlla i suggerimenti.<br><br>4. Riordina e scarica la sequenza in ZIP.</p></div></div>`;
     return;
   }
   document.querySelectorAll('.tab').forEach(tab=>tab.classList.toggle('active',tab.dataset.tab===state.activeTab));
   if (state.activeTab === 'grammar') inspectorEl.innerHTML = renderGrammar(page);
   else if (state.activeTab === 'layout') inspectorEl.innerHTML = renderLayout(page);
+  else if (state.activeTab === 'prompt') inspectorEl.innerHTML = renderPromptStudio(page);
   else inspectorEl.innerHTML = renderPageInspector(page);
 }
 function render() {
@@ -393,6 +549,8 @@ function makeScriptDocument() {
     lines.push(`Impostazione: ${layoutPatterns[page.layout]?.name || page.layout} · ${page.panelCount} vignette`);
     if(page.notes) lines.push('', `Funzione narrativa: ${page.notes}`);
     if(page.script) lines.push('', '### Sceneggiatura', page.script);
+    if(page.promptIdea) lines.push('', '### Appunto per la generazione dell’immagine', page.promptIdea);
+    if(page.promptBrief) lines.push('', '### Briefing di regia per ChatGPT', page.promptBrief);
     if(page.imageName) lines.push('', `Immagine originale: ${page.imageName}`);
     lines.push('');
   });
@@ -401,7 +559,7 @@ function makeScriptDocument() {
 function buildExportZip() {
   if (!state.pages.length) throw new Error('Aggiungi almeno una tavola prima di esportare.');
   const entries = [];
-  const manifest = {project:state.title, exportedAt:new Date().toISOString(), readingOrder:state.pages.map((page,index)=>({number:index+1,title:page.title||`Tavola ${index+1}`,chapter:page.chapter||'',image:page.imageData?`tavole/${String(index+1).padStart(3,'0')}-${safeFileName(page.imageName||page.title||'tavola')}`:null,layout:page.layout,panelCount:page.panelCount,notes:page.notes,script:page.script}))};
+  const manifest = {project:state.title, exportedAt:new Date().toISOString(), readingOrder:state.pages.map((page,index)=>({number:index+1,title:page.title||`Tavola ${index+1}`,chapter:page.chapter||'',image:page.imageData?`tavole/${String(index+1).padStart(3,'0')}-${safeFileName(page.imageName||page.title||'tavola')}`:null,layout:page.layout,panelCount:page.panelCount,notes:page.notes,script:page.script,promptIdea:page.promptIdea||'',promptBeat:page.promptBeat||'',promptShot:page.promptShot||'',promptComposition:page.promptComposition||'',promptEmotion:page.promptEmotion||'',promptContinuity:page.promptContinuity||'',promptStyle:page.promptStyle||'',promptBrief:page.promptBrief||''}))};
   state.pages.forEach((page,index)=>{
     if(!page.imageData) return;
     const mimeExt = ({'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'})[String(page.imageType || '').toLowerCase()];
@@ -646,7 +804,7 @@ window.addEventListener('appinstalled', () => {
 $('#backupButton').addEventListener('click',exportBackup);
 $('#restoreButton').addEventListener('click',()=>$('#backupImport').click());
 $('#backupImport').addEventListener('change',async event=>{if(event.target.files[0]) await importBackup(event.target.files[0]);event.target.value='';});
-$('#openChatGPT').addEventListener('click',()=>window.open('https://chatgpt.com/','_blank','noopener,noreferrer'));
+$('#openChatGPT').addEventListener('click',openPromptInChatGPT);
 $('#moveUp').addEventListener('click',()=>{if(state.selectedId)movePage(state.selectedId,-1);});
 $('#moveDown').addEventListener('click',()=>{if(state.selectedId)movePage(state.selectedId,1);});
 $('#deletePage').addEventListener('click',deleteSelectedPage);
@@ -677,7 +835,9 @@ inspectorEl.addEventListener('input',event=>{
   let value=event.target.value;
   if(field==='panelCount') value=Number(value);
   const index=state.pages.findIndex(p=>p.id===page.id);
-  state.pages[index]={...page,[field]:value};
+  const changes = { [field]: value };
+  if(field.startsWith('prompt') && field !== 'promptBrief') changes.promptBrief = '';
+  state.pages[index]={...page,...changes};
   if(field==='title'||field==='chapter'||field==='panelCount') renderPageList();
   renderSequence(); renderCanvas(); scheduleSave();
 });
@@ -687,6 +847,10 @@ inspectorEl.addEventListener('change',event=>{
 inspectorEl.addEventListener('click',event=>{
   const tab=event.target.closest('[data-tab]');
   if(tab){state.activeTab=tab.dataset.tab;renderInspector();return;}
+  const action=event.target.closest('[data-action]')?.dataset.action;
+  if(action==='create-prompt'){const page=selectedPage();if(page){updatePage(page.id,{promptBrief:buildPromptBrief(page)});showToast('Briefing di regia preparato');}return;}
+  if(action==='copy-prompt'){copyCurrentPromptBrief();return;}
+  if(action==='open-prompt-chatgpt'){openPromptInChatGPT();return;}
   const layout=event.target.closest('[data-layout]');
   if(layout){const page=selectedPage();updatePage(page.id,{layout:layout.dataset.layout});return;}
   if(event.target.id==='removeImage'){const page=selectedPage();updatePage(page.id,{imageData:null,imageName:'',imageType:'',width:0,height:0});showToast('Immagine rimossa');}
