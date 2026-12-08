@@ -1,4 +1,4 @@
-const CACHE_NAME = "comic-maker-shell-v1";
+const CACHE_NAME = "comic-maker-shell-v2";
 const APP_SHELL = [
   "./",
   "./index.html",
