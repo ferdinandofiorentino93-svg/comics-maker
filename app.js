@@ -22,6 +22,7 @@ let saveTimer = null;
 let toastTimer = null;
 let publishBusy = false;
 let deferredInstallPrompt = null;
+let inspectorFoldPageId = null;
 
 const $ = (selector) => document.querySelector(selector);
 const pageListEl = $('#pageList');
@@ -556,33 +557,30 @@ function renderFullPageStudio(page) {
   const index = state.pages.indexOf(page);
   const position = String(index+1).padStart(2,'0') + " / " + String(state.pages.length).padStart(2,'0');
   const references = (page.references || []).filter(reference => reference.imageData);
-  const scriptOpen = page.script || page.notes || page.chapter ? " open" : "";
-  const visualOpen = (page.layout && page.layout !== "cinematic") || page.promptEmotion || page.promptContinuity || page.promptStyle ||
+  const compositionOpen = (page.layout && page.layout !== "cinematic") || page.panelCount !== 3 ||
+    page.promptEmotion || page.promptContinuity || page.promptStyle ||
     (page.promptBeat && page.promptBeat !== "action") ||
     (page.promptShot && page.promptShot !== "Campo medio") ||
     (page.promptComposition && page.promptComposition !== "Diagonale dinamica") ? " open" : "";
-  const referenceOpen = references.length ? " open" : "";
+  const scriptOpen = page.script || page.promptIdea || page.notes || page.title ? " open" : "";
   const reviewOpen = page.promptBrief ? " open" : "";
   const output = page.promptBrief
     ? "<div class='field'><label for='promptBriefOutput'>BRIEFING PRONTO</label><textarea id='promptBriefOutput' class='prompt-brief-output' readonly>" + escapeHTML(page.promptBrief) + "</textarea><small>Il testo è già stato copiato. Puoi copiarlo di nuovo da qui se serve.</small></div>"
     : "<div class='prompt-empty'>Dopo la preparazione, il briefing completo sarà disponibile qui anche se ChatGPT non si apre automaticamente.</div>";
-  return "<div class='studio-compact-head'><div><span class='section-kicker'>CREAZIONE RAPIDA</span><h3>Progetta la tavola</h3></div><span class='studio-position'>" + position + "</span></div>" +
-    "<section class='quick-compose'>" +
-    "<div class='quick-meta-row'><div class='field quick-title-field'><label for='pageTitle'>TITOLO (FACOLTATIVO)</label><input id='pageTitle' data-field='title' value='" + escapeHTML(page.title||"") + "' placeholder='Es. L’inizio dello scontro' /></div>" +
-    "<div class='field quick-count-field'><label for='panelCount'>VIGNETTE</label><select id='panelCount' data-field='panelCount'>" + [1,2,3,4,5,6,7,8,9].map(n=>"<option value='"+n+"' "+(page.panelCount===n?"selected":"")+">"+n+"</option>").join("") + "</select></div></div>" +
-    "<div class='field quick-scene-field'><label for='promptIdea'>RACCONTA COSA SUCCEDE</label><textarea id='promptIdea' data-field='promptIdea' class='prompt-idea' placeholder='Descrivi la scena con parole tue: chi c’è, cosa fa, cosa deve comunicare. Puoi scrivere anche poche righe...'>" + escapeHTML(page.promptIdea||"") + "</textarea><small>Parti da qui. Le altre impostazioni sono facoltative: puoi preparare la tavola anche senza compilarle.</small></div>" +
-    "<div class='quick-prepare'><button class='button button-primary button-full' data-action='prepare-page'>✦ Prepara la tavola in ChatGPT</button><span>Raccoglie automaticamente sceneggiatura, regia, layout, reference e continuità.</span></div>" +
-    "</section>" +
+  return "<div class='studio-compact-head'><div><span class='section-kicker'>FLUSSO DI CREAZIONE</span><h3>Costruiamo la tavola</h3></div><span class='studio-position'>" + position + "</span></div>" +
+    "<p class='studio-flow-intro'>Segui quest’ordine: prima definisci l’aspetto visivo, poi la disposizione delle vignette e infine racconta la scena e scrivi i dialoghi.</p>" +
     "<div class='studio-quick-folds'>" +
-    "<details class='studio-fold'" + scriptOpen + "><summary><span>Sceneggiatura e storia</span><small>Capitolo, obiettivo narrativo e dialoghi</small></summary><div class='studio-fold-body'>" +
-    "<div class='field'><label for='chapterName'>CAPITOLO</label><input id='chapterName' data-field='chapter' value='" + escapeHTML(page.chapter||"") + "' placeholder='Capitolo 1' /></div>" +
-    "<div class='field'><label for='pageNotes'>OBIETTIVO DELLA TAVOLA</label><textarea id='pageNotes' rows='2' data-field='notes' placeholder='Es. introdurre il rivale e creare tensione.'>" + escapeHTML(page.notes||"") + "</textarea></div>" +
-    "<div class='field'><label for='pageScript'>SCENEGGIATURA E DIALOGHI</label><textarea id='pageScript' class='script-field' data-field='script' placeholder='V1 — I due avversari si fronteggiano.\\nFERDI: Questa volta non scappo!\\nV2 — Il rivale sorride.\\nSFX: BOOM!'>" + escapeHTML(page.script||"") + "</textarea><small>Usa V1, V2… per le vignette; PERSONAGGIO: per le battute, SFX: per i suoni e DIDASCALIA: per le didascalie.</small></div>" +
-    (page.imageData ? "<button class='delete-image' id='removeImage'>Rimuovi l’immagine mantenendo la scheda della tavola</button>" : "<div class='compact-note'>La tavola è ancora una bozza. Dopo aver generato l’immagine, importala nella pagina selezionata.</div>") +
+    "<details class='studio-fold studio-fold-reference' data-studio-fold='references' open><summary><span>1 · Reference visive</span><small>Personaggi, ambienti, oggetti e stile</small></summary><div class='studio-fold-body'>" +
+    "<p class='studio-step-help'>Partiamo dalle immagini che devono guidare la tavola. Carica character design, luoghi, oggetti o esempi dello stile da mantenere.</p>" +
+    renderReferenceCards(page) +
+    "<input id='referenceUpload' type='file' accept='image/*' multiple hidden /><div class='reference-upload-row'><button type='button' class='button button-outline' data-action='add-reference'>＋ Aggiungi immagini di riferimento</button><span>Massimo 8 immagini · 12 MB ciascuna</span></div>" +
+    "<p class='compact-note'>Le reference restano collegate alla tavola e vengono descritte nel briefing. In ChatGPT dovrai allegarle manualmente.</p>" +
     "</div></details>" +
-    "<details class='studio-fold'" + visualOpen + "><summary><span>Layout e regia</span><small>Schema delle vignette, inquadrature e atmosfera</small></summary><div class='studio-fold-body'>" +
+    "<details class='studio-fold' data-studio-fold='composition'" + compositionOpen + "><summary><span>2 · Composizione della pagina</span><small>Vignette, layout, inquadrature e atmosfera</small></summary><div class='studio-fold-body'>" +
+    "<p class='studio-step-help'>Decidi come distribuire le vignette e come guidare lo sguardo del lettore. Puoi lasciare le scelte tecniche sui valori predefiniti.</p>" +
+    "<div class='field'><label for='panelCount'>NUMERO DI VIGNETTE</label><select id='panelCount' data-field='panelCount'>" + [1,2,3,4,5,6,7,8,9].map(n=>"<option value='"+n+"' "+(page.panelCount===n?"selected":"")+">"+n+"</option>").join("") + "</select></div>" +
     "<div class='compact-subhead'>STRUTTURA DELLA PAGINA</div>" + renderLayoutChoices(page) +
-    "<div class='compact-subhead'>LINGUAGGIO VISIVO</div><div class='compact-select-grid'>" +
+    "<div class='compact-subhead'>REGIA E LINGUAGGIO VISIVO</div><div class='compact-select-grid'>" +
     "<div class='field'><label for='promptBeat'>TIPO DI MOMENTO</label><select id='promptBeat' data-field='promptBeat'>" + renderPromptOptions(promptBeatOptions,page.promptBeat||'action') + "</select>" + renderTechExplainer('beat',page.promptBeat||'action') + "</div>" +
     "<div class='field'><label for='promptShot'>INQUADRATURA</label><select id='promptShot' data-field='promptShot'>" + renderPromptOptions(promptShotOptions,page.promptShot||'Campo medio') + "</select>" + renderTechExplainer('shot',page.promptShot||'Campo medio') + "</div>" +
     "<div class='field'><label for='promptComposition'>COMPOSIZIONE</label><select id='promptComposition' data-field='promptComposition'>" + renderPromptOptions(promptCompositionOptions,page.promptComposition||'Diagonale dinamica') + "</select>" + renderTechExplainer('composition',page.promptComposition||'Diagonale dinamica') + "</div></div>" +
@@ -591,12 +589,17 @@ function renderFullPageStudio(page) {
     "<div class='field'><label for='promptStyle'>STILE VISIVO GENERALE</label><textarea id='promptStyle' rows='2' data-field='promptStyle' placeholder='Regole grafiche o stile del fumetto da rispettare.'>" + escapeHTML(page.promptStyle||"") + "</textarea></div>" +
     "<div class='prompt-direction' id='directionFeedback'><span class='suggestion-tag'>AIUTO DI REGIA</span><p>" + escapeHTML(promptDirectionNote(page)) + "</p><small>" + escapeHTML(layoutPatterns[page.layout]?.name||page.layout) + " · " + page.panelCount + " vignette</small></div>" +
     "</div></details>" +
-    "<details class='studio-fold'" + referenceOpen + "><summary><span>Personaggi e reference visive</span><small>" + references.length + " immagini · character design, ambienti, oggetti e stile</small></summary><div class='studio-fold-body'>" +
-    renderReferenceCards(page) +
-    "<input id='referenceUpload' type='file' accept='image/*' multiple hidden /><div class='reference-upload-row'><button type='button' class='button button-outline' data-action='add-reference'>＋ Aggiungi immagini</button><span>Massimo 8 immagini · 12 MB ciascuna</span></div>" +
-    "<p class='compact-note'>Le immagini restano collegate alla tavola e vengono descritte nel briefing. In ChatGPT dovrai allegarle manualmente.</p>" +
+    "<details class='studio-fold' data-studio-fold='script'" + scriptOpen + "><summary><span>3 · Scena e sceneggiatura</span><small>Cosa succede nella pagina e cosa dicono i personaggi</small></summary><div class='studio-fold-body'>" +
+    "<p class='studio-step-help'>Ora racconta liberamente cosa accade nella pagina. Poi scrivi le azioni vignetta per vignetta, i dialoghi, i suoni e le didascalie.</p>" +
+    "<div class='field-row'><div class='field'><label for='pageTitle'>TITOLO DELLA TAVOLA</label><input id='pageTitle' data-field='title' value='" + escapeHTML(page.title||"") + "' placeholder='Es. L’inizio dello scontro' /></div>" +
+    "<div class='field'><label for='chapterName'>CAPITOLO</label><input id='chapterName' data-field='chapter' value='" + escapeHTML(page.chapter||"") + "' placeholder='Capitolo 1' /></div></div>" +
+    "<div class='field'><label for='pageNotes'>OBIETTIVO NARRATIVO (FACOLTATIVO)</label><textarea id='pageNotes' rows='2' data-field='notes' placeholder='Es. introdurre il rivale e creare tensione.'>" + escapeHTML(page.notes||"") + "</textarea></div>" +
+    "<div class='field'><label for='promptIdea'>COSA SUCCEDE NELLA PAGINA?</label><textarea id='promptIdea' class='prompt-idea' data-field='promptIdea' placeholder='Spiega la scena con parole tue: dove siamo, chi è presente, cosa accade, come si muovono i personaggi e quale momento vuoi raccontare...'>" + escapeHTML(page.promptIdea||"") + "</textarea><small>Non serve usare termini tecnici: descrivi semplicemente ciò che immagini.</small></div>" +
+    "<div class='field'><label for='pageScript'>SCENEGGIATURA, AZIONI E DIALOGHI</label><textarea id='pageScript' class='script-field' data-field='script' placeholder='V1 — I due avversari si fronteggiano.\\nFERDI: Questa volta non scappo!\\nV2 — Il rivale sorride e prepara il colpo.\\nRIVALE: Sei proprio sicuro?\\nSFX: BOOM!'>" + escapeHTML(page.script||"") + "</textarea><small>Usa V1, V2… per le vignette; PERSONAGGIO: per le battute, SFX: per i suoni e DIDASCALIA: per le didascalie.</small></div>" +
+    (page.imageData ? "<button class='delete-image' id='removeImage'>Rimuovi l’immagine mantenendo la scheda della tavola</button>" : "<div class='compact-note'>Dopo aver generato l’immagine in ChatGPT, importala in questa stessa tavola.</div>") +
+    "<div class='quick-prepare'><button class='button button-primary button-full' data-action='prepare-page'>✦ Prepara la tavola in ChatGPT</button><span>Il briefing unirà reference, composizione, descrizione della scena, azioni e dialoghi.</span></div>" +
     "</div></details>" +
-    "<details class='studio-fold'" + reviewOpen + "><summary><span>Controllo e briefing</span><small>Grammatica, leggibilità e testo pronto per ChatGPT</small></summary><div class='studio-fold-body'>" +
+    "<details class='studio-fold' data-studio-fold='review'" + reviewOpen + "><summary><span>Controllo e briefing</span><small>Grammatica, leggibilità e testo pronto per ChatGPT</small></summary><div class='studio-fold-body'>" +
     "<div class='inspector-note compact-note'>Controllo automatico di supporto: individua alcune criticità comuni, ma non sostituisce una revisione editoriale.</div><div id='grammarFeedback'>" + renderGrammarFeedback(page) + "</div>" +
     "<div class='pill-row'><span class='pill'>Una voce per balloon</span><span class='pill'>Code chiare</span><span class='pill'>Testo leggibile</span><span class='pill'>SFX coerenti</span></div>" +
     "<div class='prompt-output'>" + output + "</div>" +
@@ -637,6 +640,8 @@ function openPromptInChatGPT() {
     scheduleSave();
   }
   renderInspector();
+  const reviewFold = inspectorEl.querySelector("details[data-studio-fold='review']");
+  if (reviewFold) reviewFold.open = true;
   const chatWindow=window.open("https://chatgpt.com/","_blank","noopener,noreferrer");
   const referenceCount = (page.references || []).filter(reference => reference.imageData).length;
   const copiedMessage = referenceCount
@@ -681,10 +686,20 @@ function renderLayout(page) {
 function renderInspector() {
   const page = selectedPage();
   if (!page) {
-    inspectorEl.innerHTML = `<div class="empty-inspector"><div class="section-kicker">PANNELLO EDITORIALE</div><h3 class="inspector-section-title" style="margin-top:8px">Il tuo assistente di regia</h3><p class="inspector-note">Seleziona una tavola per gestire tutto da un'unica scheda: sceneggiatura, vignette, regia, linguaggio visivo e controlli grammaticali.</p><div class="divider"></div><div class="hint-card"><strong>Come iniziare</strong><p>1. Importa un'immagine o crea una pagina vuota.<br><br>2. Compila contenuto, struttura e scelte visive nella scheda unica.<br><br>3. Premi “Prepara tutta la pagina” per creare il briefing completo in ChatGPT.<br><br>4. Importa l'immagine generata nella stessa tavola.</p></div></div>`;
+    inspectorFoldPageId = null;
+    inspectorEl.innerHTML = `<div class="empty-inspector"><div class="section-kicker">PANNELLO EDITORIALE</div><h3 class="inspector-section-title" style="margin-top:8px">Il tuo assistente di regia</h3><p class="inspector-note">Seleziona una tavola per gestire reference visive, composizione, sceneggiatura, regia e controlli grammaticali.</p><div class="divider"></div><div class="hint-card"><strong>Come iniziare</strong><p>1. Crea una pagina vuota o importa una tavola.<br><br>2. Aggiungi prima le reference visive.<br><br>3. Definisci la composizione e infine scrivi scena e dialoghi.<br><br>4. Prepara il briefing e genera l’immagine.</p></div></div>`;
     return;
   }
+  const samePage = inspectorFoldPageId === page.id;
+  const previousFolds = samePage
+    ? [...inspectorEl.querySelectorAll('details[data-studio-fold]')].map(fold => [fold.dataset.studioFold, fold.open])
+    : [];
   inspectorEl.innerHTML = renderFullPageStudio(page);
+  previousFolds.forEach(([key, open]) => {
+    const fold = inspectorEl.querySelector("details[data-studio-fold='" + key + "']");
+    if (fold) fold.open = open;
+  });
+  inspectorFoldPageId = page.id;
 }
 function render() {
   renderPageList();
