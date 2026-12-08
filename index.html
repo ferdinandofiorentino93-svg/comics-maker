@@ -16,7 +16,42 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="app-shell">
+  <div class="auth-gate" id="authGate">
+    <section class="auth-card" aria-labelledby="authHeading">
+      <div class="auth-brand"><div class="brand-mark">CM</div><div><div class="brand-name">COMIC<span>·</span>MAKER</div><div class="brand-subtitle">AREA PERSONALE / ACCESSO RISERVATO</div></div></div>
+      <div class="auth-divider"></div>
+      <div id="authLoginPanel">
+        <div class="section-kicker">TOPOLONI K.O. / WORKSPACE PRIVATO</div>
+        <h1 id="authHeading">Bentornato.</h1>
+        <p class="auth-intro">Accedi al tuo studio creativo. L'accesso è riservato all'account autorizzato.</p>
+        <form id="authLoginForm" novalidate>
+          <label class="auth-label" for="authEmail">ACCOUNT AUTORIZZATO</label>
+          <input id="authEmail" class="auth-input" type="email" value="Ferdinandofiorentino93@gmail.com" readonly autocomplete="username" />
+          <label class="auth-label" for="authPassword">PASSWORD</label>
+          <input id="authPassword" class="auth-input" type="password" placeholder="Inserisci la password" required minlength="6" autocomplete="current-password" />
+          <button class="auth-submit" id="authLoginButton" type="submit">Accedi a Comic-Maker <span aria-hidden="true">→</span></button>
+        </form>
+        <button class="auth-link" id="authForgotPassword" type="button">Ho dimenticato la password</button>
+        <p class="auth-footnote">Usa la password del tuo account Supabase già registrato in NostraTopus.</p>
+      </div>
+      <div id="authRecoveryPanel" hidden>
+        <div class="section-kicker">SICUREZZA / RECUPERO ACCOUNT</div>
+        <h1 id="authRecoveryHeading">Crea una nuova password.</h1>
+        <p class="auth-intro">Scegli una password nuova per il tuo account.</p>
+        <form id="authRecoveryForm" novalidate>
+          <label class="auth-label" for="authNewPassword">NUOVA PASSWORD</label>
+          <input id="authNewPassword" class="auth-input" type="password" placeholder="Almeno 8 caratteri" required minlength="8" autocomplete="new-password" />
+          <label class="auth-label" for="authConfirmPassword">CONFERMA PASSWORD</label>
+          <input id="authConfirmPassword" class="auth-input" type="password" placeholder="Ripeti la password" required minlength="8" autocomplete="new-password" />
+          <button class="auth-submit" id="authSavePassword" type="submit">Salva nuova password <span aria-hidden="true">→</span></button>
+        </form>
+      </div>
+      <p class="auth-status" id="authStatus" role="status" aria-live="polite">Verifica dell'accesso in corso…</p>
+      <div class="auth-security-note"><span class="live-dot"></span> AUTENTICAZIONE SUPABASE · ACCESSO PERSONALE</div>
+    </section>
+  </div>
+
+  <div class="app-shell" hidden>
     <header class="topbar">
       <div class="brand-lockup">
         <div class="brand-mark">CM</div>
@@ -24,6 +59,8 @@
       </div>
       <div class="topbar-actions">
         <span class="local-badge"><span class="live-dot"></span> ARCHIVIO LOCALE</span>
+        <span id="authUserLabel" class="auth-user-label" aria-live="polite">Account personale</span>
+        <button class="button button-quiet" id="authLogoutButton" type="button" title="Disconnetti l'account">Esci</button>
         <button class="button button-quiet" id="backupButton" title="Scarica una copia completa del progetto">Backup JSON</button>
         <button class="button button-quiet" id="restoreButton" title="Ripristina da un backup JSON">Ripristina</button>
         <button class="button button-publish" id="publishButton" title="Invia il capitolo alla biblioteca pubblica">Pubblica capitolo <span aria-hidden="true">↗</span></button>
@@ -118,5 +155,6 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script src="app.js"></script>
+  <script type="module" src="auth.js"></script>
 </body>
 </html>
