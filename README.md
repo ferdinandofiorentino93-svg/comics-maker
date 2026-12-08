@@ -59,3 +59,12 @@ Comic-Maker include un web app manifest, icone Android/iOS, un Service Worker e 
 ### Importante: hosting e privacy
 
 La repository sorgente rimane privata. Per installare una PWA serve però un'origine HTTPS raggiungibile dal telefono. GitHub Pages è disponibile per repository private solo con piani GitHub Pro/Team/Enterprise, ma il sito Pages è pubblico anche quando la repository sorgente è privata (la visibilità privata del sito è riservata a GitHub Enterprise Cloud). Non attivare il deploy pubblico senza prima decidere se l'accesso pubblico al programma è accettabile; in alternativa serve un hosting con accesso protetto.
+
+
+## Flusso di regia e generazione delle immagini
+
+Ogni tavola ha una scheda dedicata nell'area **Prompt**. Scrivi un appunto anche grezzo, scegli funzione narrativa, inquadratura e composizione, aggiungi atmosfera, continuità e riferimenti visivi. Comic-Maker prepara un briefing che include anche sceneggiatura, grammatica del fumetto, layout della pagina e contesto delle tavole precedente e successiva.
+
+Usa **Copia e apri ChatGPT** per trasferire il briefing nella conversazione: ChatGPT può valutarlo, proporre correzioni di regia e restituire il prompt visivo definitivo. Dopo aver generato l'immagine, scaricala e importala nella stessa scheda. Riordina poi le tavole nella sequenza di lettura. I briefing vengono salvati localmente ed esportati insieme alla sceneggiatura e ai metadati.
+
+La generazione AI non viene eseguita direttamente dalla pagina web: il passaggio a ChatGPT usa la sessione dell'utente e non richiede una chiave API OpenAI. Il briefing viene copiato negli appunti prima di aprire ChatGPT; basta incollarlo nella chat.
