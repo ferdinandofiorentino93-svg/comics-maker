@@ -1,7 +1,7 @@
 const SUPABASE_URL = "https://fwnayovvcdqrxtlkpevf.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_f6C3gJADK09aDHR5kauSsQ_AYGTKHLY";
 const ALLOWED_EMAIL = "ferdinandofiorentino93@gmail.com";
-const supabase = window.supabase?.createClient
+const supabaseClient = window.supabase?.createClient
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
       auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: true }
     })
@@ -23,7 +23,7 @@ function setStatus(message, kind = "") {
   status.className = "auth-status" + (kind ? " " + kind : "");
 }
 
-if (!supabase) {
+if (!supabaseClient) {
   setStatus("Servizio di accesso non caricato. Controlla la connessione e ricarica la pagina.", "error");
   loginButton.disabled = true;
   $("#authForgotPassword").disabled = true;
@@ -54,7 +54,7 @@ function unlockApp(user) {
   $("#authUserLabel").textContent = user.email || ALLOWED_EMAIL;
 }
 async function signOutAndLock(message) {
-  try { await supabase.auth.signOut({ scope: "local" }); } catch (_) {}
+  try { await supabaseClient.auth.signOut({ scope: "local" }); } catch (_) {}
   lockApp(message);
 }
 async function verifyAuthorizedUser(user) {
@@ -62,7 +62,7 @@ async function verifyAuthorizedUser(user) {
     await signOutAndLock("Questo account non è autorizzato a usare Comic-Maker.");
     return false;
   }
-  const { data, error } = await supabase
+  const { data, error } = await supabaseClient
     .from("comic_maker_access")
     .select("user_id")
     .eq("user_id", user.id)
@@ -88,7 +88,7 @@ loginForm.addEventListener("submit", async (event) => {
   loginButton.textContent = "Verifica in corso…";
   setStatus("Controllo delle credenziali…");
   try {
-    const { data, error } = await supabase.auth.signInWithPassword({ email: ALLOWED_EMAIL, password });
+    const { data, error } = await supabaseClient.auth.signInWithPassword({ email: ALLOWED_EMAIL, password });
     if (error) return setStatus("Accesso non riuscito. Controlla la password e riprova.", "error");
     const allowed = await verifyAuthorizedUser(data.user);
     if (allowed) setStatus("Accesso autorizzato.", "success");
@@ -107,7 +107,7 @@ $("#authForgotPassword").addEventListener("click", async () => {
   setStatus("Invio del link di recupero…");
   try {
     const redirectTo = window.location.origin + window.location.pathname;
-    const { error } = await supabase.auth.resetPasswordForEmail(ALLOWED_EMAIL, { redirectTo });
+    const { error } = await supabaseClient.auth.resetPasswordForEmail(ALLOWED_EMAIL, { redirectTo });
     if (error) {
       console.error("Recupero password:", error);
       setStatus("Il recupero non è configurato per questo indirizzo web. Nel progetto Supabase va autorizzato il redirect di Comic-Maker.", "error");
@@ -131,9 +131,9 @@ recoveryForm.addEventListener("submit", async (event) => {
   recoveryButton.disabled = true;
   recoveryButton.textContent = "Salvataggio…";
   try {
-    const { error } = await supabase.auth.updateUser({ password });
+    const { error } = await supabaseClient.auth.updateUser({ password });
     if (error) return setStatus("Non è stato possibile aggiornare la password. Richiedi un nuovo link di recupero.", "error");
-    const { data, error: userError } = await supabase.auth.getUser();
+    const { data, error: userError } = await supabaseClient.auth.getUser();
     if (userError || !data.user) return signOutAndLock("Password aggiornata. Accedi con la nuova password.");
     const allowed = await verifyAuthorizedUser(data.user);
     if (allowed) setStatus("Password aggiornata. Accesso autorizzato.", "success");
@@ -150,7 +150,7 @@ $("#authLogoutButton").addEventListener("click", async () => {
   await signOutAndLock("Hai effettuato la disconnessione.");
 });
 
-supabase.auth.onAuthStateChange((event) => {
+supabaseClient.auth.onAuthStateChange((event) => {
   if (event === "SIGNED_OUT") lockApp("Hai effettuato la disconnessione.");
   else if (event === "PASSWORD_RECOVERY") showRecovery();
 });
@@ -160,7 +160,7 @@ supabase.auth.onAuthStateChange((event) => {
   const params = new URLSearchParams(window.location.hash.slice(1));
   const isRecovery = params.get("type") === "recovery";
   try {
-    const { data, error } = await supabase.auth.getSession();
+    const { data, error } = await supabaseClient.auth.getSession();
     if (error) throw error;
     if (isRecovery && data.session?.user) {
       showRecovery();
