@@ -1,11 +1,11 @@
-import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm";
-
 const SUPABASE_URL = "https://fwnayovvcdqrxtlkpevf.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_f6C3gJADK09aDHR5kauSsQ_AYGTKHLY";
 const ALLOWED_EMAIL = "ferdinandofiorentino93@gmail.com";
-const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-  auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: true }
-});
+const supabase = window.supabase?.createClient
+  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+      auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: true }
+    })
+  : null;
 
 const $ = (selector) => document.querySelector(selector);
 const gate = $("#authGate");
@@ -22,6 +22,12 @@ function setStatus(message, kind = "") {
   status.textContent = message;
   status.className = "auth-status" + (kind ? " " + kind : "");
 }
+
+if (!supabase) {
+  setStatus("Servizio di accesso non caricato. Controlla la connessione e ricarica la pagina.", "error");
+  loginButton.disabled = true;
+  $("#authForgotPassword").disabled = true;
+} else {
 function showLogin() {
   recoveryPanel.hidden = true;
   loginPanel.hidden = false;
@@ -174,3 +180,5 @@ supabase.auth.onAuthStateChange((event) => {
     }
   }
 })();
+
+}
