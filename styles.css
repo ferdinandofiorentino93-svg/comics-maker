@@ -36,3 +36,18 @@
 .publish-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:18px;padding-top:15px;border-top:1px solid #303640}
 .publish-actions .button:disabled{opacity:.45;cursor:not-allowed;transform:none}
 @media(max-width:600px){.topbar-actions{gap:5px}.topbar-actions #publishButton{padding:8px 9px;font-size:9px}.topbar-actions #exportButton{padding:8px 9px;font-size:9px}.publish-dialog{padding:18px}.publish-dialog-head h2{font-size:19px}.publish-form-grid{grid-template-columns:1fr}.publish-token-field{grid-column:auto}.publish-result{align-items:flex-start;flex-direction:column}}
+
+
+/* Installazione PWA e uso su smartphone */
+.install-platform-note{display:flex;flex-direction:column;gap:8px;margin:18px 0}
+.install-step{display:flex;align-items:flex-start;gap:12px;padding:12px;border:1px solid #363d49;background:#20242c;border-radius:9px}
+.install-step>span{width:26px;height:26px;flex:none;border-radius:7px;display:grid;place-items:center;background:#3a2f1e;color:#f1c36d;font:10px var(--mono)}
+.install-step strong{font:600 11px var(--display);display:block;margin:1px 0 4px}
+.install-step p{font-size:10px;line-height:1.55;color:#aab0bb;margin:0}
+#installButton{border-color:#5a523e;color:#eac67e;background:#24221d}
+#installButton:hover{border-color:var(--accent);color:#fff}
+#installButton:disabled{opacity:.55;cursor:default;transform:none}
+@media(max-width:600px){
+  .toolbar-actions{display:grid;grid-template-columns:1fr 1fr}
+  .toolbar-actions #installButton{grid-column:1/-1}
+}
