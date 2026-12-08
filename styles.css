@@ -122,3 +122,29 @@
 .prompt-empty{line-height:1.65}
 @media(max-width:850px){.inspector-overline{padding:12px 14px}.inspector-content{display:block}}
 @media(max-width:600px){.inspector-overline{padding:11px 13px;font-size:8px}.studio-divider{margin:17px 0}.tech-explainer{padding:9px}.layout-card{padding:9px}.layout-card .layout-example{font-size:9px}}
+
+
+/* Libreria reference visive collegata a ogni tavola */
+.reference-empty{padding:14px;border:1px dashed #454b56;border-radius:8px;color:#9299a5;font-size:10px;line-height:1.55;background:#171a20}
+.reference-list{display:flex;flex-direction:column;gap:12px;margin:12px 0}
+.reference-card{display:grid;grid-template-columns:112px minmax(0,1fr);gap:12px;padding:11px;border:1px solid #3b414b;background:#1b1f26;border-radius:10px;min-width:0}
+.reference-preview{position:relative;min-height:112px;background:#111318;border:1px solid #343a45;border-radius:7px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.reference-preview img{display:block;width:100%;height:100%;min-height:112px;object-fit:contain}
+.reference-preview span{position:absolute;left:6px;top:6px;padding:3px 5px;border-radius:4px;background:#101217d9;color:#efc875;font:8px var(--mono);letter-spacing:.7px}
+.reference-fields{min-width:0}
+.reference-fields .field{margin-bottom:9px}
+.reference-fields .field input,.reference-fields .field select,.reference-fields .field textarea{font-size:11px}
+.reference-fields .field textarea{min-height:58px}
+.reference-file-name{overflow-wrap:anywhere;color:#818a98;font:9px var(--mono);line-height:1.45;margin:5px 0 8px}
+.reference-remove{border:0;background:transparent;color:#e18c84;padding:3px 0;text-align:left;font-size:10px}
+.reference-remove:hover{text-decoration:underline}
+.reference-upload-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:11px 0}
+.reference-upload-row span{color:#858d99;font-size:9px}
+@media(max-width:600px){
+  .reference-card{grid-template-columns:84px minmax(0,1fr);gap:9px;padding:8px}
+  .reference-preview{min-height:84px}
+  .reference-preview img{min-height:84px}
+  .reference-fields .field{gap:5px}
+  .reference-fields .field textarea{min-height:54px}
+  .reference-upload-row{align-items:flex-start;flex-direction:column}
+}
