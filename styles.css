@@ -148,3 +148,80 @@
   .reference-fields .field textarea{min-height:54px}
   .reference-upload-row{align-items:flex-start;flex-direction:column}
 }
+
+
+/* Modalità rapida: un solo punto di partenza, strumenti avanzati raccolti */
+.inspector-content{padding:12px}
+.studio-compact-head{display:flex;justify-content:space-between;align-items:center;margin:0 0 10px;padding:0 2px}
+.studio-compact-head h3{font:600 16px var(--display);margin:4px 0 0}
+.studio-position{font:9px var(--mono);color:#9298a4;border:1px solid #343943;border-radius:5px;padding:5px 7px}
+.quick-compose{padding:12px;background:#20232a;border:1px solid #383e49;border-radius:10px;margin-bottom:8px}
+.quick-meta-row{display:grid;grid-template-columns:minmax(0,1fr) 86px;gap:9px}
+.quick-meta-row .field,.quick-compose .field{margin-bottom:9px}
+.quick-compose .field label{font-size:8px}
+.quick-compose input,.quick-compose select,.quick-compose textarea{padding:9px 10px}
+.quick-compose .prompt-idea{min-height:86px!important}
+.quick-compose .field small{font-size:9px}
+.quick-prepare{display:flex;flex-direction:column;gap:6px;margin-top:3px}
+.quick-prepare span{font-size:9px;line-height:1.45;color:#8f96a2;text-align:center}
+.studio-quick-folds{border-top:1px solid #333943}
+.studio-fold{border-bottom:1px solid #333943;min-width:0}
+.studio-fold>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;padding:9px 3px;cursor:pointer}
+.studio-fold>summary::-webkit-details-marker{display:none}
+.studio-fold>summary>span{font-size:11px;font-weight:650;color:#e0e3e8}
+.studio-fold>summary>small{font-size:8px;color:#818995;text-align:right;line-height:1.35;max-width:48%}
+.studio-fold>summary:after{content:"＋";color:#c39a55;font-size:13px;flex:none;margin-left:2px}
+.studio-fold[open]>summary:after{content:"−"}
+.studio-fold[open]>summary{padding-bottom:11px}
+.studio-fold-body{padding:2px 2px 13px;min-width:0}
+.studio-fold-body .field{margin-bottom:10px;gap:5px}
+.studio-fold-body .field label{font-size:8px}
+.studio-fold-body .field input,.studio-fold-body .field textarea,.studio-fold-body .field select{font-size:11px;padding:8px 9px}
+.studio-fold-body .field textarea{min-height:64px}
+.studio-fold-body .field textarea.script-field{min-height:112px}
+.compact-subhead{font:8px var(--mono);letter-spacing:1px;color:#9298a4;margin:4px 0 8px}
+.compact-select-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 9px}
+.compact-select-grid .field:last-child{grid-column:1/-1}
+.compact-select-grid .tech-explainer{padding:7px 8px;margin-top:5px}
+.compact-select-grid .tech-explainer .tech-example{display:none}
+.layout-choice-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.layout-choice-grid .layout-card{margin:0;padding:7px;min-width:0;min-height:65px;gap:7px}
+.layout-choice-grid .layout-mini{width:34px;height:42px}
+.layout-choice-grid .layout-copy strong{font-size:9px}
+.layout-choice-grid .layout-copy small{font-size:8px;line-height:1.3}
+.layout-choice-grid .layout-card .layout-example{display:none}
+.studio-fold-body .prompt-direction{padding:9px 10px;margin:9px 0}
+.studio-fold-body .prompt-direction p{font-size:9px;margin:5px 0}
+.studio-fold-body .prompt-direction small{font-size:8px;margin-top:5px}
+.studio-fold-body .reference-list{gap:8px;margin:8px 0}
+.studio-fold-body .reference-card{grid-template-columns:72px minmax(0,1fr);gap:8px;padding:7px}
+.studio-fold-body .reference-preview,.studio-fold-body .reference-preview img{min-height:72px}
+.studio-fold-body .reference-fields .field{margin-bottom:7px}
+.studio-fold-body .reference-fields .field textarea{min-height:44px}
+.studio-fold-body .reference-fields .field input,.studio-fold-body .reference-fields .field select,.studio-fold-body .reference-fields .field textarea{font-size:10px;padding:7px}
+.studio-fold-body .reference-file-name{font-size:8px;margin:3px 0 5px}
+.studio-fold-body .reference-remove{font-size:9px}
+.studio-fold-body .reference-upload-row{margin:8px 0;gap:7px}
+.studio-fold-body .reference-upload-row .button{padding:8px 10px;font-size:10px}
+.studio-fold-body .suggestion{padding:8px;margin-bottom:6px}
+.studio-fold-body .suggestion p{font-size:9px;line-height:1.4}
+.studio-fold-body .suggestion strong{font-size:10px}
+.studio-fold-body .prompt-output{padding:9px;margin-top:9px}
+.studio-fold-body .prompt-brief-output{min-height:170px!important}
+.studio-fold-body .prompt-empty{padding:10px;font-size:9px}
+.compact-note{font-size:9px;line-height:1.45;color:#858d99;margin:8px 0}
+.studio-fold-body .pill-row{gap:4px}
+.studio-fold-body .pill{font-size:8px;padding:4px 6px}
+@media(max-width:600px){
+  .inspector-content{padding:10px}
+  .quick-compose{padding:10px}
+  .quick-meta-row{grid-template-columns:minmax(0,1fr) 78px;gap:7px}
+  .studio-fold>summary{min-height:46px}
+  .studio-fold>summary>small{max-width:45%;font-size:7px}
+  .compact-select-grid{grid-template-columns:1fr}
+  .compact-select-grid .field:last-child{grid-column:auto}
+  .layout-choice-grid{grid-template-columns:1fr 1fr}
+  .layout-choice-grid .layout-card{min-height:60px}
+  .studio-fold-body .reference-card{grid-template-columns:64px minmax(0,1fr)}
+  .studio-fold-body .reference-preview,.studio-fold-body .reference-preview img{min-height:64px}
+}
