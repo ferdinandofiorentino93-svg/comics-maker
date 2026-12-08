@@ -394,8 +394,14 @@ function buildPromptBrief(page) {
     "",
     "REGIA DESIDERATA",
     "Beat narrativo: " + (promptBeatOptions.find(o=>o[0]===(page.promptBeat||'action'))?.[1] || "Azione / impatto"),
+    "Significato del beat: " + (promptBeatGuides[page.promptBeat||'action']?.description || ""),
+    "Esempio del beat: " + (promptBeatGuides[page.promptBeat||'action']?.example || ""),
     "Inquadratura principale: " + (page.promptShot || "Campo medio"),
+    "Significato dell'inquadratura: " + (promptShotGuides[page.promptShot||'Campo medio']?.description || ""),
+    "Esempio di inquadratura: " + (promptShotGuides[page.promptShot||'Campo medio']?.example || ""),
     "Composizione: " + (page.promptComposition || "Diagonale dinamica"),
+    "Significato della composizione: " + (promptCompositionGuides[page.promptComposition||'Diagonale dinamica']?.description || ""),
+    "Esempio di composizione: " + (promptCompositionGuides[page.promptComposition||'Diagonale dinamica']?.example || ""),
     "Emozione/atmosfera: " + (page.promptEmotion || "Da dedurre dall'azione"),
     "Continuità visiva: " + (page.promptContinuity || "Mantieni coerenti personaggi, abiti, oggetti, orientamento e ambiente rispetto alle tavole vicine e alle immagini di riferimento che allegherò."),
     "Stile/riferimenti: " + (page.promptStyle || "Mantieni lo stile grafico e il character design già stabiliti nel progetto; usa le immagini di riferimento allegate come vincolo visivo."),
@@ -404,6 +410,10 @@ function buildPromptBrief(page) {
     "Layout: " + (layoutPatterns[page.layout]?.name || page.layout || "Cinematografica"),
     "Numero di vignette previsto: " + page.panelCount,
     "Rispetta l'ordine di lettura occidentale da sinistra a destra e dall'alto verso il basso, gutter chiari e gerarchia visiva inequivocabile. Se ci sono più vignette, varia le inquadrature in funzione dell'azione.",
+    "",
+    "CONTROLLO GRAMMATICALE E LEGGIBILITÀ (SUGGERIMENTI AUTOMATICI)",
+    ...getGrammarSuggestions(page).map(item => item.tag + " — " + item.title + ": " + item.body),
+    "Considera questi rilievi come suggerimenti editoriali: mantieni le scelte espressive intenzionali e segnala eventuali falsi positivi.",
     "",
     "CONTINUITÀ NELLA SEQUENZA",
     summary(previous,index) || "Prima tavola: stabilisci chiaramente spazio e riferimenti visivi.",
@@ -926,7 +936,9 @@ inspectorEl.addEventListener('input',event=>{
   renderSequence(); renderCanvas(); scheduleSave();
 });
 inspectorEl.addEventListener('change',event=>{
-  const field=event.target.dataset.field; if(field==='panelCount'){const page=selectedPage();updatePage(page.id,{panelCount:Number(event.target.value)});}
+  const field=event.target.dataset.field;
+  if(field==='panelCount'){const page=selectedPage();updatePage(page.id,{panelCount:Number(event.target.value)});return;}
+  if(['promptBeat','promptShot','promptComposition'].includes(field)){const page=selectedPage();if(page)refreshInlineGuidance(page,field);}
 });
 inspectorEl.addEventListener('click',event=>{
   const action=event.target.closest('[data-action]')?.dataset.action;
