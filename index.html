@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#101114" />
+  <meta name="description" content="Comic-Maker — studio privato per creare e organizzare le tavole di Topoloni K.O." />
+  <title>Comic-Maker | Topoloni K.O.</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-lockup">
+        <div class="brand-mark">CM</div>
+        <div><div class="brand-name">COMIC<span>·</span>MAKER</div><div class="brand-subtitle">TOPOLONI K.O. — PRIVATE WORKSPACE</div></div>
+      </div>
+      <div class="topbar-actions">
+        <span class="local-badge"><span class="live-dot"></span> ARCHIVIO LOCALE</span>
+        <button class="button button-quiet" id="backupButton" title="Scarica una copia completa del progetto">Backup JSON</button>
+        <button class="button button-quiet" id="restoreButton" title="Ripristina da un backup JSON">Ripristina</button>
+        <button class="button button-publish" id="publishButton" title="Invia il capitolo alla biblioteca pubblica">Pubblica capitolo <span aria-hidden="true">↗</span></button>
+        <button class="button button-primary" id="exportButton">Esporta ZIP <span aria-hidden="true">↗</span></button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar">
+        <div class="sidebar-heading"><span>PROGETTO</span><span class="tiny-tag">01</span></div>
+        <div class="project-card">
+          <div class="project-emblem">TK<span>!</span></div>
+          <div class="project-copy"><strong>Topoloni K.O.</strong><small>Progetto fumetto</small></div>
+          <span class="status-pip" title="Salvataggio automatico"></span>
+        </div>
+        <div class="sidebar-heading section-heading"><span>LA TUA SEQUENZA</span><span id="pageCount" class="tiny-tag">0 PAG.</span></div>
+        <div id="pageList" class="page-list" aria-label="Sequenza delle tavole"></div>
+        <button class="add-page-button" id="addBlankButton"><span>＋</span> Aggiungi pagina vuota</button>
+        <label class="add-page-button upload-page-button" for="pageUpload"><span>↑</span> Importa tavole / immagini</label>
+        <input id="pageUpload" type="file" accept="image/*" multiple hidden />
+        <div class="sidebar-footer"><div class="keyboard-hint">CONSIGLIO <span>↕</span></div><p>Trascina le pagine nell'elenco per cambiare l'ordine della storia.</p></div>
+      </aside>
+
+      <section class="main-panel">
+        <div class="toolbar">
+          <div><div class="eyebrow">STUDIO CREATIVO <span>/</span> SEQUENZA</div><h1>La tua storia, un pannello alla volta.</h1></div>
+          <div class="toolbar-actions">
+            <button class="button button-outline" id="openChatGPT">✦ Genera con ChatGPT</button>
+            <button class="button button-primary" id="uploadToolbar">＋ Importa tavola</button>
+          </div>
+        </div>
+
+        <div class="editor-grid">
+          <section class="canvas-column">
+            <div class="canvas-heading"><div><span class="section-kicker">TAVOLA SELEZIONATA</span><h2 id="canvasTitle">Nessuna tavola selezionata</h2></div><div class="canvas-controls"><button class="icon-button" id="moveUp" aria-label="Sposta pagina in alto" title="Sposta su">↑</button><button class="icon-button" id="moveDown" aria-label="Sposta pagina in basso" title="Sposta giù">↓</button><button class="icon-button danger" id="deletePage" aria-label="Elimina pagina" title="Elimina pagina">×</button></div></div>
+            <div class="canvas-stage" id="canvasStage">
+              <div class="empty-state" id="emptyState"><div class="empty-illustration"><div class="empty-frame frame-one"></div><div class="empty-frame frame-two"></div><div class="empty-frame frame-three"></div><div class="spark">✦</div></div><h3>La prima tavola aspetta te.</h3><p>Carica un'immagine generata con ChatGPT oppure crea una pagina vuota e inizia a progettare la sequenza.</p><div class="empty-actions"><button class="button button-primary" id="emptyUpload">Importa immagine</button><button class="button button-outline" id="emptyCreate">Crea pagina vuota</button></div></div>
+              <img id="canvasImage" class="canvas-image hidden" alt="Anteprima della tavola selezionata" />
+              <div id="pagePlaceholder" class="page-placeholder hidden"><div class="placeholder-label">BOZZA NON ANCORA ILLUSTRATA</div><div class="placeholder-panels" id="placeholderPanels"></div><div class="placeholder-note">Usa il pannello a destra per definire ritmo, vignette e dialoghi.</div></div>
+            </div>
+            <div class="canvas-footer"><span id="canvasMeta">—</span><span class="zoom-label">ANTEPRIMA ADATTATA</span></div>
+
+            <div class="sequence-strip-heading"><div><span class="section-kicker">MONTAGGIO</span><h3>Ordine di lettura</h3></div><span class="muted-small">La sequenza verrà mantenuta nello ZIP</span></div>
+            <div id="sequenceStrip" class="sequence-strip"><div class="strip-empty">Aggiungi le tavole per visualizzare qui la sequenza.</div></div>
+          </section>
+
+          <aside class="inspector">
+            <div class="inspector-tabs"><button class="tab active" data-tab="page">Tavola</button><button class="tab" data-tab="grammar">Grammatica</button><button class="tab" data-tab="layout">Regia</button></div>
+            <div class="inspector-content" id="inspectorContent"></div>
+          </aside>
+        </div>
+      </section>
+    </main>
+
+    <div class="modal-backdrop hidden" id="publishModal" role="presentation">
+      <section class="publish-dialog" role="dialog" aria-modal="true" aria-labelledby="publishHeading">
+        <div class="publish-dialog-head">
+          <div><div class="section-kicker">DISTRIBUZIONE / GITHUB PAGES</div><h2 id="publishHeading">Pubblica su Topoloni K.O.</h2><p>Comic-Maker prepara lo ZIP della sequenza, lo verifica e invia le tavole alla biblioteca. Il sito pubblico aggiorna automaticamente l'archivio.</p></div>
+          <button class="icon-button" id="publishClose" aria-label="Chiudi finestra pubblicazione">×</button>
+        </div>
+        <div class="publish-summary" id="publishSummary">—</div>
+        <div class="publish-form-grid">
+          <label class="publish-field"><span>TITOLO DEL CAPITOLO</span><input id="publishTitle" type="text" maxlength="90" placeholder="Es. Topoloni K.O. #13 — Titolo"></label>
+          <label class="publish-field"><span>DESCRIZIONE (FACOLTATIVA)</span><textarea id="publishDescription" maxlength="260" placeholder="Breve presentazione del capitolo"></textarea></label>
+          <label class="publish-field publish-token-field"><span>TOKEN GITHUB FINE-GRAINED</span><input id="publishToken" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…"></label>
+        </div>
+        <div class="publish-security"><strong>Permesso necessario:</strong> repository <code>Topoloni-K.O.</code> → <code>Contents: Read and write</code>. Il token viene usato solo per questa pubblicazione, resta in memoria durante l'operazione e non viene salvato in IndexedDB o nel progetto.</div>
+        <div class="publish-instructions"><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Crea un token fine-grained su GitHub ↗</a><span>Limita l'accesso al solo repository Topoloni-K.O.</span></div>
+        <div class="publish-progress hidden" id="publishProgress"><div class="publish-progress-bar" id="publishProgressBar"></div></div>
+        <div class="publish-status" id="publishStatus" role="status" aria-live="polite"></div>
+        <div class="publish-result hidden" id="publishResult"><span>Capitolo inserito nella biblioteca.</span><a id="publishedChapterLink" href="https://ferdinandofiorentino93-svg.github.io/Topoloni-K.O./" target="_blank" rel="noopener noreferrer">Apri Topoloni K.O. ↗</a></div>
+        <div class="publish-actions"><button class="button button-outline" id="publishCancel">Annulla</button><button class="button button-primary" id="publishConfirm">Crea ZIP e pubblica ↗</button></div>
+      </section>
+    </div>
+
+    <footer class="app-footer"><span>COMIC-MAKER <span class="footer-dot">•</span> WORKSPACE PER TOPOLONI K.O.</span><span id="saveStatus">Salvataggio automatico attivo</span><span>CREA · ORDINA · ESPORTA · PUBBLICA</span></footer>
+  </div>
+  <input id="backupImport" type="file" accept="application/json,.json" hidden />
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="app.js"></script>
+</body>
+</html>
