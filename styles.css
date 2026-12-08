@@ -102,3 +102,23 @@
 .auth-security-note .live-dot{width:6px;height:6px;margin-right:8px}
 .auth-user-label{font:9px var(--mono);color:#a9b0ba;max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:600px){.auth-card{padding:24px 20px}.auth-user-label{display:none}}
+
+
+/* Editor unificato: contenuto, regia, grammatica e prompt nella stessa scheda */
+.inspector-overline{display:flex;justify-content:space-between;align-items:center;padding:13px 17px;border-bottom:1px solid var(--line);font:9px var(--mono);letter-spacing:1.2px;color:#a6acb7}
+.studio-section{min-width:0}
+.studio-section>.inspector-section-title{margin-bottom:12px}
+.studio-divider{height:1px;background:var(--line);margin:20px 0}
+.tech-explainer{margin-top:8px;padding:10px 11px;border:1px solid #45402f;border-left:3px solid #ba914e;border-radius:7px;background:#24221d}
+.tech-explainer>strong{display:block;color:#f0d39a;font:600 10px var(--display);margin-bottom:5px}
+.tech-explainer p{font-size:10px;line-height:1.55;color:#c6c1b6;margin:0}
+.tech-explainer .tech-example{margin-top:6px;color:#e0d4bc}
+.tech-explainer .tech-example b{color:#f2c877}
+.layout-choice-grid{display:flex;flex-direction:column;gap:8px}
+.layout-choice-grid .layout-card{width:100%;text-align:left}
+.layout-card .layout-example{color:#c6b28a;margin-top:5px}
+.prompt-direction{margin:14px 0}
+.prompt-output{margin-top:12px}
+.prompt-empty{line-height:1.65}
+@media(max-width:850px){.inspector-overline{padding:12px 14px}.inspector-content{display:block}}
+@media(max-width:600px){.inspector-overline{padding:11px 13px;font-size:8px}.studio-divider{margin:17px 0}.tech-explainer{padding:9px}.layout-card{padding:9px}.layout-card .layout-example{font-size:9px}}
